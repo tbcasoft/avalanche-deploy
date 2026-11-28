@@ -107,7 +107,11 @@ func DeployValidatorManagerWithForge(
 	// Step 2: Deploy TransparentUpgradeableProxy
 	fmt.Println("  Deploying TransparentUpgradeableProxy...")
 	// Initialize data is empty - we'll call initialize separately
-	proxyAddr, err := forgeCreate(ctx, icmContractsPath, rpcURL, privateKey,
+	proxyAddr, err := forgeCreate(
+		ctx,
+		icmContractsPath,
+		rpcURL,
+		privateKey,
 		"lib/openzeppelin-contracts/contracts/proxy/transparent/TransparentUpgradeableProxy.sol:TransparentUpgradeableProxy",
 		"--constructor-args", vmImplAddr, ownerAddress, "0x")
 	if err != nil {

@@ -219,6 +219,10 @@ func run() error {
 	}
 	conversionTxID := conversionTx.ID()
 	fmt.Printf("  ****** Subnet converted to L1.  Conversion Tx *********: %s\n", conversionTxID)
+	fmt.Printf("  NOTE: The Fuji or Mainnet transaction was committed, so the subnet conversion succeeded.\n")
+	fmt.Printf("  NOTE: It registered two validators with 1 AVAX each.\n")
+	fmt.Printf("  NOTE: ValidatorManager smart contract deploy to blockchain at address 0xfacade0000000000000000000000000000000000\n")
+	fmt.Printf("  NOTE: since you have not submitted any transaction to your L1, your blockcchain height is still at 0\n")
 
 	return nil
 }
