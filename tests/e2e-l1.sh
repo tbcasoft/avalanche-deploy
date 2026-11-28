@@ -390,6 +390,10 @@ fi
 section "L1 Configuration"
 
 log "Conversion has occurred now lets configure each validator will track and validate your new L1 chain."
+log "NOTE:  This step is required for the validators to validate the new L1 chain, but it does not require the ValidatorManager contract to be deployed or initialized."
+log "NOTE:  When I used my own Go utilities, I created the validators and configured it to track the subnet and chain BEFORE I converted the subnet to L1."
+log "NOTE:  This is a valid order of operations, but it is not required!"
+log ""
 log " This is done by adding the subnet ID and other things you are familiar with to each validator's config."
 log "Executes Ansible playbook playbooks/l1/deploy-nodes.yml"
 if make configure-l1 SUBNET_ID=$SUBNET_ID CHAIN_ID=$CHAIN_ID; then
@@ -410,6 +414,7 @@ section "ValidatorManager Initialization"
 
 if [ "$FOUNDRY_AVAILABLE" = true ] && [ -n "${ICM_CONTRACTS_PATH:-}" ] && [ -n "${CONVERSION_TX:-}" ]; then
     log "Conversion has happened, validators are tracking the new L1 and producing blocks.  Now lets initialize the ValidatorManager onto our L1 blockchain."
+    log "NOTE: since you have not submitted any transaction to your L1, your blockcchain height is still at 0"
     log "  This will:"
     log "    1. Deploy PoAValidatorManager implementation"
     log "    2. Upgrade TransparentProxy at $GENESIS_PROXY_ADDRESS"
