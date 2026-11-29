@@ -22,7 +22,7 @@ See e2e-l1.sh for the flow.  The important note is the flow is dependent on the 
 
 Note:  by default, wallet stored in platform-cli keystore.  This wallet is password protected.
 
-Note:  xfacade0000000000000000000000000000000000 is out-of-box address to which Validator Manager Proxy will be deployed.  It will be use as part of conversion.
+Note:  0xfacade0000000000000000000000000000000000 is out-of-box address to which Validator Manager Proxy will be deployed.  It will be use as part of conversion.
 
 Note:  rpcurl must use the P-Chain endpoint for the network where this subnet was created—not the new L1’s /ext/bc/<blockchainID>/rpc endpoint.
 
@@ -58,16 +58,18 @@ ubuntu@ip-10-8-3-214:/data/tbcasoft/avalanche-deploy/tools/convert-subnet-to-l1$
 export PLATFORM_CLI_KEY_PASSWORD=[YOUR_PASSWORD]
 
 ubuntu@ip-10-8-3-214:/data/tbcasoft/avalanche-deploy/tools/initialize-validator-manager/initialize-validator-manager$ ./initialize-validator-manager \
---rpc-url="L1 chain RPC URL (required)").  http://RPC URL containing the blockchain ID of the L1, point it to one of your validators:9650" \
---proxy-address="xfacade0000000000000000000000000000000000" \
+--rpc-url="L1 chain RPC URL (required)"), it is your validator.  http://77.113.90.154:9650/ext/bc/2VsBtoGoe5fz6kG78TMYGPgMFhsk6e7jbktsDpvkSJzVDSgZYR/rpc" \
+--proxy-address="0xfacade0000000000000000000000000000000000" \
 --subnet-id={{ subnet_id }} \
 --chain-id={{ chain_id }} \
 --conversion-tx={{ conversion_tx }} \
---manager-type={{ manager_type }} \
---network={{ network }} \
+--manager-type="poa" \
+--network="fuji" \
 --validator-ips={{ validator_ips:  NOTE: it appends port 9650 }} \
 --churn-period=100 \
---max-churn-percent={{ max_churn_percent }} \
+--max-churn-percent=100 \
 --contracts-path="/home/ubuntu/tbcasoft/icm-services" \
 --local-sig-agg=true \
+--sig-agg-url="http://18.227.100.19:8090" \
+--private-key-file="/data/tbcasoft/vdnL1a-chain-metadata/my-l1-key-admin-created-from-platform-cli.private.key" \
 --json

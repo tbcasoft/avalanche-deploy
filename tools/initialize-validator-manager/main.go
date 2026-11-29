@@ -73,7 +73,7 @@ func main() {
 	flag.Uint64Var(&churnPeriod, "churn-period", 0, "Churn period in seconds (default: 0)")
 	flag.UintVar(&maxChurnPercent, "max-churn-percent", 20, "Maximum churn percentage (default: 20)")
 	flag.StringVar(&outputFile, "output", "validator-manager.json", "Output file for deployment info")
-	flag.BoolVar(&jsonOutput, "json", false, "Output results as JSON")
+	flag.BoolVar(&jsonOutput, "json", true, "Output results as JSON")
 	flag.BoolVar(&skipDeploy, "skip-deploy", false, "Skip deploying implementation (use if already deployed)")
 	flag.BoolVar(&skipUpgrade, "skip-upgrade", false, "Skip upgrading proxy (use if already upgraded)")
 	flag.BoolVar(&skipInitSettings, "skip-init-settings", false, "Skip initializing settings (use if already initialized)")
@@ -404,14 +404,14 @@ func getAddressFromPrivateKey(privKeyHex string) (string, error) {
 
 // validatorMessagesLibraryFlag returns the --libraries flag for linking ValidatorMessages.
 func validatorMessagesLibraryFlag(libAddr string) string {
-	return fmt.Sprintf("--libraries=contracts/validator-manager/ValidatorMessages.sol:ValidatorMessages:%s", libAddr)
+	return fmt.Sprintf("--libraries=icm-contracts/avalanche/validator-manager/ValidatorMessages.sol:ValidatorMessages:%s", libAddr)
 }
 
 func deployImplementation(ctx context.Context, contractsPath, rpcURL, privKey, managerType string) (implAddr string, libAddr string, err error) {
 	// Deploy ValidatorMessages library first (required by all ValidatorManager variants).
 	// Foundry no longer supports automatic dynamic linking in forge create.
 	libAddr, err = forgeCreate(ctx, contractsPath, rpcURL, privKey,
-		"contracts/validator-manager/ValidatorMessages.sol:ValidatorMessages")
+		"icm-contracts/avalanche/validator-manager/ValidatorMessages.sol:ValidatorMessages")
 	if err != nil {
 		return "", "", fmt.Errorf("failed to deploy ValidatorMessages library: %w", err)
 	}
@@ -479,7 +479,7 @@ func deployPoAManager(ctx context.Context, contractsPath, rpcURL, privKey, owner
 	// ValidatorMessages, so no --libraries flag is needed.
 	_ = libAddr
 	return forgeCreate(ctx, contractsPath, rpcURL, privKey,
-		"contracts/validator-manager/PoAManager.sol:PoAManager",
+		"icm-contracts/avalanche/validator-manager/PoAManager.sol:PoAManager",
 		"--constructor-args", owner, validatorManager)
 }
 
