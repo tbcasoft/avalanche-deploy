@@ -66,7 +66,7 @@ func main() {
 	flag.StringVar(&managerType, "manager-type", "poa", "Validator manager type: poa, native-staking, erc20-staking")
 	flag.StringVar(&icmContractsPath, "contracts-path", "", "Path to icm-contracts repository (or set ICM_CONTRACTS_PATH)")
 	flag.StringVar(&glacierAPIKey, "glacier-api-key", "", "Glacier API key (or set GLACIER_API_KEY)")
-	flag.BoolVar(&useLocalSigAgg, "local-sig-agg", false, "Use local signature aggregator instead of Glacier")
+	flag.BoolVar(&useLocalSigAgg, "local-sig-agg", true, "Use local signature aggregator instead of Glacier")
 	flag.StringVar(&sigAggURL, "sig-agg-url", "http://localhost:8080", "Local signature aggregator URL")
 	flag.StringVar(&networkName, "network", "fuji", "Network: fuji or mainnet")
 	flag.StringVar(&validatorIPs, "validator-ips", "", "Comma-separated validator IPs (for local sig-agg)")
@@ -74,7 +74,7 @@ func main() {
 	flag.UintVar(&maxChurnPercent, "max-churn-percent", 20, "Maximum churn percentage (default: 20)")
 	flag.StringVar(&outputFile, "output", "validator-manager.json", "Output file for deployment info")
 	flag.BoolVar(&jsonOutput, "json", true, "Output results as JSON")
-	flag.BoolVar(&skipDeploy, "skip-deploy", false, "Skip deploying implementation (use if already deployed)")
+	flag.BoolVar(&skipDeploy, "skip-deploy", false, "Skip deploying Validator Manager implementation (use if already deployed)")
 	flag.BoolVar(&skipUpgrade, "skip-upgrade", false, "Skip upgrading proxy (use if already upgraded)")
 	flag.BoolVar(&skipInitSettings, "skip-init-settings", false, "Skip initializing settings (use if already initialized)")
 	flag.BoolVar(&skipInitValSet, "skip-init-validator-set", false, "Skip initializing validator set")
@@ -92,6 +92,15 @@ func main() {
 	}
 }
 
+// run deploys smart contract(s) to your L1 blockchain using Cast.  The sequence of execution is as follows:
+//
+//	Deploys ValidatorMessages smart contract.
+//	Deploys Validator Manager implementation smart contract.
+//	Upgrade proxy to point to implementation.
+//	Initialize ValidatorManager settings.
+//	Deploy PoA smart contract.
+//	Transfer ownership to PoAManager.
+//	Initialize validator set
 func run() error {
 	// Validate required parameters
 	if rpcURL == "" {
@@ -113,7 +122,7 @@ func run() error {
 			fmt.Println("  WARNING: --conversion-id not set; the conversion ID will be recomputed from " +
 				"validator data and may not match the on-chain value (signing will then fail).")
 		} else if !useLocalSigAgg && conversionTxHash == "" {
-			return fmt.Errorf("--conversion-tx is required for the Glacier path (or use --local-sig-agg / --skip-init-validator-set)")
+			return fmt.Errorf("we should NOT be using Glacier for gather validator signature, check your local-sig-agg argument (it should be set to true)")
 		}
 	}
 
@@ -123,11 +132,12 @@ func run() error {
 		return fmt.Errorf("failed to load private key: %w", err)
 	}
 
-	// Get owner address from private key
+	// Get owner address from private key.  This is the address identified as the owner of the deployed smart contract.
 	ownerAddress, err := getAddressFromPrivateKey(privKeyHex)
 	if err != nil {
 		return fmt.Errorf("failed to derive address: %w", err)
 	}
+	fmt.Printf("Your wallet's Ethereum address, also known as OwnerAddress of the deployed smart contract:  %s\n", ownerAddress)
 
 	// Find contracts path
 	contractsPath := icmContractsPath
@@ -169,6 +179,7 @@ func run() error {
 		fmt.Printf("Subnet ID:    %s\n", subnetID)
 		fmt.Printf("Chain ID:     %s\n", chainID)
 		fmt.Printf("Manager Type: %s\n", managerType)
+		fmt.Printf("Your wallet's Ethereum address, also known as OwnerAddress of the deployed smart contract: %s\n", ownerAddress)
 		fmt.Println()
 	}
 
@@ -197,14 +208,11 @@ func run() error {
 		}
 		output.Implementation = implAddress
 
-		if !jsonOutput {
-			fmt.Printf("  ValidatorMessages library: %s\n", libAddress)
-			fmt.Printf("  Implementation: %s\n", implAddress)
-		}
+		fmt.Printf("  ValidatorMessages library: %s\n", libAddress)
+		fmt.Printf("  Implementation: %s\n", implAddress)
+
 	} else {
-		if !jsonOutput {
-			fmt.Println("[1/4] Skipping implementation deployment")
-		}
+		fmt.Println("[1/4] Skipping implementation deployment")
 	}
 
 	// Step 2: Upgrade proxy to point to implementation
@@ -217,10 +225,8 @@ func run() error {
 		if err != nil {
 			return fmt.Errorf("failed to upgrade proxy: %w", err)
 		}
+		fmt.Println("  Proxy upgraded successfully")
 
-		if !jsonOutput {
-			fmt.Println("  Proxy upgraded successfully")
-		}
 	} else {
 		if !jsonOutput {
 			fmt.Println("[2/4] Skipping proxy upgrade")
@@ -229,9 +235,7 @@ func run() error {
 
 	// Step 3: Initialize ValidatorManager settings
 	if !skipInitSettings {
-		if !jsonOutput {
-			fmt.Println("[3/4] Initializing ValidatorManager settings...")
-		}
+		fmt.Println("[3/4] Initializing ValidatorManager settings...")
 
 		subnetIDHex := "0x" + hex.EncodeToString(parsedSubnetID[:])
 		txHash, err := initializeSettings(ctx, contractsPath, rpcURL, privKeyHex, proxyAddress, ownerAddress, subnetIDHex, churnPeriod, uint8(maxChurnPercent))
@@ -293,19 +297,10 @@ func run() error {
 		// Get aggregated signature
 		var signedMessage []byte
 		if useLocalSigAgg {
-			if !jsonOutput {
-				fmt.Println("  Using local signature aggregator...")
-			}
+			fmt.Println("  Using local signature aggregator...")
 			signedMessage, err = getLocalAggregatedSignature(ctx, sigAggURL, networkName, conversionID, parsedSubnetID, parsedChainID, proxyAddress, validatorInfo)
 		} else {
-			if !jsonOutput {
-				fmt.Println("  Fetching signature from Glacier API...")
-			}
-			apiKey := glacierAPIKey
-			if apiKey == "" {
-				apiKey = os.Getenv("GLACIER_API_KEY")
-			}
-			signedMessage, err = waitForGlacierSignature(ctx, networkName, conversionTxHash, apiKey)
+			return fmt.Errorf("we should NOT be using Glacier for gather validator signature, check your local-sig-agg argument (it should be set to true)")
 		}
 		if err != nil {
 			return fmt.Errorf("failed to get aggregated signature: %w", err)
@@ -386,6 +381,9 @@ func loadPrivateKey() (string, error) {
 	return keyStr, nil
 }
 
+// getAddressFromPrivateKey gives you the wallet's address on the EVM chain.  Specifically, it gives you the wallet's Ethereum address.
+//
+//	This address is given to Cast.  If you provide Cast with your wallet's P-chain address, it's rejected.
 func getAddressFromPrivateKey(privKeyHex string) (string, error) {
 	keyBytes, err := hex.DecodeString(strings.TrimPrefix(privKeyHex, "0x"))
 	if err != nil {
@@ -465,6 +463,18 @@ func castStorage(ctx context.Context, rpcURL, addr, slot string) (string, error)
 	return strings.TrimSpace(string(output)), nil
 }
 
+// initializeSettings calls function initialize((address,bytes32,uint64,uint8) of ValidatorManager smart contract where the arguments passed are:
+//
+//	your wallet's Ethereum address, also know as the OwnerAddress of the deployed smart contract.
+//	subnet ID encoded in hex
+//	churn period
+//	max churn percentage
+//
+//	Cast is used to invoke initialize() on the smart contract.  The arguments passed to Cast are:
+//
+//	rpcURL the L1 blockchain rpc endpoint where smart contract was deployed.
+//	privKey is your wallet's private key
+//	proxyAddress is the deployed ValidatorManager proxy address on your L1 blockchain.
 func initializeSettings(ctx context.Context, contractsPath, rpcURL, privKey, proxyAddress, admin, subnetIDHex string, churnPeriod uint64, maxChurn uint8) (string, error) {
 	// function initialize(ValidatorManagerSettings calldata settings)
 	// struct ValidatorManagerSettings { address admin; bytes32 subnetID; uint64 churnPeriodSeconds; uint8 maximumChurnPercentage; }
