@@ -317,3 +317,18 @@ func mustID(s string) ids.ID {
 	}
 	return id
 }
+
+func TestValidateGenesisMinBaseFee(t *testing.T) {
+	if err := validateGenesisMinBaseFee([]byte(`{"config":{"feeConfig":{"minBaseFee":25000000000}}}`)); err != nil {
+		t.Fatalf("positive minBaseFee rejected: %v", err)
+	}
+	for _, g := range []string{
+		`{"config":{"feeConfig":{"minBaseFee":0}}}`,
+		`{"config":{"feeConfig":{"gasLimit":15000000}}}`,
+		`{"config":{"feeConfig":{"minBaseFee":1},"feeManagerConfig":{"initialFeeConfig":{"minBaseFee":0}}}}`,
+	} {
+		if err := validateGenesisMinBaseFee([]byte(g)); err == nil {
+			t.Fatalf("expected error for %s", g)
+		}
+	}
+}

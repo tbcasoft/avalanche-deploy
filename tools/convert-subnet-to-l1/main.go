@@ -10,12 +10,23 @@ import (
 
 	"github.com/ava-labs/avalanchego/api/info"
 	"github.com/ava-labs/avalanchego/ids"
+	"github.com/ava-labs/avalanchego/utils"
+	"github.com/ava-labs/avalanchego/utils/constants"
+	"github.com/ava-labs/avalanchego/utils/formatting/address"
 	"github.com/ava-labs/avalanchego/utils/units"
 	"github.com/ava-labs/avalanchego/vms/platformvm/platform"
 	"github.com/ava-labs/avalanchego/vms/platformvm/signer"
+	"github.com/ava-labs/avalanchego/vms/platformvm/warp/message"
 	"github.com/ava-labs/avalanchego/vms/secp256k1fx"
 	"github.com/ava-labs/avalanchego/wallet/subnet/primary"
 	"github.com/tbcasoft/avalanche-deploy/tools/core/helpers"
+)
+
+var (
+	remainingBalanceOwners         string
+	remainingBalanceOwnerThreshold uint
+	deactivationOwners             string
+	deactivationOwnerThreshold     uint
 )
 
 func main() {
@@ -46,6 +57,11 @@ func main() {
 	flag.StringVar(&helpers.OutputFile, "output-file", "convert-subnet-to-l1", "Convert subnet to L1 output file.  Don't include the suffix as -output.json will be added to the output file name.")
 	flag.BoolVar(&helpers.JsonOutput, "json", true, "Output results as JSON (for scripting)")
 
+	flag.StringVar(&remainingBalanceOwners, "remaining-balance-owners", "", "Comma-separated P-Chain addresses (e.g. P-fuji1...) that receive each validator's leftover AVAX balance when it leaves the validator set (default: the --key-name wallet's P-Chain address)")
+	flag.UintVar(&remainingBalanceOwnerThreshold, "remaining-balance-owner-threshold", 1, "Number of --remaining-balance-owners signatures required to spend the leftover balance")
+	flag.StringVar(&deactivationOwners, "deactivation-owners", "", "Comma-separated P-Chain addresses (e.g. P-fuji1...) allowed to deactivate a validator and stop its fee balance draining (default: the --key-name wallet's P-Chain address)")
+	flag.UintVar(&deactivationOwnerThreshold, "deactivation-owner-threshold", 1, "Number of --deactivation-owners signatures required to deactivate a validator")
+
 	flag.Parse()
 
 	if err := run(); err != nil {
@@ -66,7 +82,9 @@ func run() error {
 
 	// Get network configuration
 	networkID, rpcEndpoint, err := helpers.GetCustomNetworkConfig(helpers.NetworkName, helpers.RpcUrL)
-
+	if err != nil {
+		return fmt.Errorf("failed to get network config: %w", err)
+	}
 	/**
 	Avalanche IDs are Base58-encoded strings, not raw byte strings. Always use ids.FromString() rather than copy() when converting them.
 	*/
@@ -123,6 +141,17 @@ func run() error {
 	pChainAddress, _ := helpers.DerivePChainAddress(key)
 	fmt.Printf("  Wallet's P-chain address: %s\n", pChainAddress)
 	fmt.Printf("  EVM (C-chain) Address:     %s\n", ethAddress)
+
+	remainingBalanceOwner, err := parsePChainOwner("remaining-balance-owners", remainingBalanceOwners, remainingBalanceOwnerThreshold, networkID, ownerAddress)
+	if err != nil {
+		return err
+	}
+	deactivationOwner, err := parsePChainOwner("deactivation-owners", deactivationOwners, deactivationOwnerThreshold, networkID, ownerAddress)
+	if err != nil {
+		return err
+	}
+	fmt.Printf("  Validator remaining balance owner: %d-of-%s\n", remainingBalanceOwner.Threshold, formatPChainAddresses(remainingBalanceOwner.Addresses, networkID))
+	fmt.Printf("  Validator deactivation owner:      %d-of-%s\n", deactivationOwner.Threshold, formatPChainAddresses(deactivationOwner.Addresses, networkID))
 
 	// Parse validator IPs.  At least one validator is needed to deploy validator manager.
 	ips, err := helpers.ParseValidatorIPs(helpers.ValidatorIPs)
@@ -200,6 +229,9 @@ func run() error {
 			Weight:  weight,
 			Balance: uint64(helpers.BalanceAVAX * float64(units.Avax)), //initial balance of each validator is 1 AVAX
 			Signer:  *nodePoP,
+			// Empty owners make the leftover balance unrecoverable and let anyone deactivate the validator.
+			RemainingBalanceOwner: remainingBalanceOwner,
+			DeactivationOwner:     deactivationOwner,
 		})
 
 		nodeIDs = append(nodeIDs, nodeID)
@@ -249,4 +281,58 @@ func requisiteChecks() error {
 	}
 
 	return nil
+}
+
+// parsePChainOwner builds a validator owner from comma-separated P-Chain addresses for this network,
+// defaulting to defaultAddress when none are given. Addresses are sorted and must be unique, and the
+// threshold must be between 1 and the number of addresses, as required by the P-Chain.
+func parsePChainOwner(flagName string, addrs string, threshold uint, networkID uint32, defaultAddress ids.ShortID) (message.PChainOwner, error) {
+	owner := message.PChainOwner{}
+	expectedHRP := constants.GetHRP(networkID)
+	seen := make(map[ids.ShortID]struct{})
+
+	for _, addrStr := range strings.Split(addrs, ",") {
+		addrStr = strings.TrimSpace(addrStr)
+		if addrStr == "" {
+			continue
+		}
+		chainAlias, hrp, addrBytes, err := address.Parse(addrStr)
+		if err != nil {
+			return owner, fmt.Errorf("--%s: invalid address %q: %w", flagName, addrStr, err)
+		}
+		if chainAlias != "P" || hrp != expectedHRP {
+			return owner, fmt.Errorf("--%s: address %q must be a P-Chain address for this network (P-%s1...)", flagName, addrStr, expectedHRP)
+		}
+		addr, err := ids.ToShortID(addrBytes)
+		if err != nil {
+			return owner, fmt.Errorf("--%s: invalid address %q: %w", flagName, addrStr, err)
+		}
+		if _, dup := seen[addr]; dup {
+			return owner, fmt.Errorf("--%s: duplicate address %q", flagName, addrStr)
+		}
+		seen[addr] = struct{}{}
+		owner.Addresses = append(owner.Addresses, addr)
+	}
+
+	if len(owner.Addresses) == 0 {
+		owner.Addresses = []ids.ShortID{defaultAddress}
+	}
+	if threshold == 0 || threshold > uint(len(owner.Addresses)) {
+		return owner, fmt.Errorf("--%s threshold must be between 1 and %d (number of addresses), got %d", flagName, len(owner.Addresses), threshold)
+	}
+	owner.Threshold = uint32(threshold)
+	utils.Sort(owner.Addresses)
+	return owner, nil
+}
+
+func formatPChainAddresses(addrs []ids.ShortID, networkID uint32) string {
+	formatted := make([]string, len(addrs))
+	for i, addr := range addrs {
+		s, err := address.Format("P", constants.GetHRP(networkID), addr.Bytes())
+		if err != nil {
+			s = addr.String()
+		}
+		formatted[i] = s
+	}
+	return "[" + strings.Join(formatted, ", ") + "]"
 }
