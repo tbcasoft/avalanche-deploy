@@ -28,5 +28,7 @@ ubuntu@ip-10-8-3-214: /tbcasoft/avalanche-deploy-with-my-notes/tools/create-chai
 -genesis-file="/home/ubuntu/tbcasoft/vdnL1a-chain-metadata/genesis.json" \
 -output-file="create-chain"
 
+Note:  the genesis `config.feeConfig.minBaseFee` (and `config.feeManagerConfig.initialFeeConfig.minBaseFee`, if set) must be greater than 0. A value of 0 is rejected because Subnet-EVM cannot build blocks with a zero base fee (`invalid base fee: 0`), and genesis cannot be changed after the chain is created. Omitting `feeConfig` entirely uses the Subnet-EVM defaults.
+
 ## Post Steps
 1. **Setup validators+**

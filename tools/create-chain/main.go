@@ -77,6 +77,10 @@ func run() error {
 	}
 	createdChain.EvmChainID = evmChainID
 
+	if err = helpers.ValidateGenesisMinBaseFee(genesisBytes); err != nil {
+		return fmt.Errorf("invalid genesis file %s: %w", helpers.GenesisFile, err)
+	}
+
 	// Get network configuration
 	networkID, rpcEndpoint, err := helpers.GetCustomNetworkConfig(helpers.NetworkName, helpers.RpcUrL)
 	createdChain.NetworkName = helpers.NetworkName

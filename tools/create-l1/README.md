@@ -155,6 +155,8 @@ Edit `configs/l1/genesis/genesis.json`, or create your own and pass it to `--gen
 }
 ```
 
+`feeConfig.minBaseFee` (and `feeManagerConfig.initialFeeConfig.minBaseFee`, if set) must be greater than 0. The tool rejects 0 because Subnet-EVM cannot build blocks with a zero base fee (`invalid base fee: 0`), and genesis cannot be changed after the chain is created.
+
 ## Troubleshooting
 
 ### "insufficient balance"

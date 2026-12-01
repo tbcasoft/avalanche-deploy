@@ -36,7 +36,15 @@ ubuntu@ip-10-8-3-214:/data/tbcasoft/avalanche-deploy/tools/convert-subnet-to-l1$
 --validators=[host:9650.  Format is host:port.  The port is NOT the stakingn port (9651), use the api / http port 9650.  And don't include the protocol http and https] \
 --genesis-proxy-address="0xfacade0000000000000000000000000000000000" \
 --contracts-path="/home/ubuntu/tbcasoft/icm-services" \
+--remaining-balance-owners="P-fuji1..." \
+--remaining-balance-owner-threshold=1 \
+--deactivation-owners="P-fuji1..." \
+--deactivation-owner-threshold=1 \
 --output-file="convert-subnet-to-l1"
+
+Note:  `--remaining-balance-owners` and `--deactivation-owners` take comma-separated P-Chain addresses for the target network. They set who can reclaim each validator's leftover P-Chain balance and who can deactivate the validator directly on the P-Chain. If omitted, they default to the wallet's P-Chain address. Thresholds must be between 1 and the number of addresses. Empty owners are not allowed: they leave the balance unrecoverable and let anyone deactivate the validator.
+
+Note:  this tool does not read the genesis. The chain's genesis must have `feeConfig.minBaseFee` > 0 (`create-chain` and `create-l1` enforce this); with 0, validators fail to build blocks with `invalid base fee: 0` and the chain stays at height 0.
 
 ## Prerequisites
 1**Subnet converted to a L1**

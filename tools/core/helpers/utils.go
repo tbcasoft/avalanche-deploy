@@ -4,6 +4,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"math/big"
 	"net"
 	"os"
 	"path/filepath"
@@ -261,6 +262,58 @@ func ExtractEVMChainID(genesisBytes []byte) (string, error) {
 	}
 
 	return "", fmt.Errorf("Error:  unable to derive the EVM unique id for you chain fromm the provided genesis file.")
+}
+
+// ValidateGenesisMinBaseFee rejects a genesis whose Subnet-EVM fee config has a missing or non-positive minBaseFee.
+//
+// Subnet-EVM accepts minBaseFee 0 when the chain is created, but it uses minBaseFee as block 1's base fee and
+// rejects blocks whose base fee is not positive, so such a chain can never advance past genesis. Because the
+// genesis cannot be changed after CreateChainTx, this must be caught before the chain is created.
+func ValidateGenesisMinBaseFee(genesisBytes []byte) error {
+	var parsed struct {
+		Config *struct {
+			FeeConfig        map[string]json.RawMessage `json:"feeConfig"`
+			FeeManagerConfig *struct {
+				InitialFeeConfig map[string]json.RawMessage `json:"initialFeeConfig"`
+			} `json:"feeManagerConfig"`
+		} `json:"config"`
+	}
+	if err := json.Unmarshal(genesisBytes, &parsed); err != nil {
+		return fmt.Errorf("failed to parse genesis: %w", err)
+	}
+	if parsed.Config == nil {
+		return fmt.Errorf("genesis is missing the \"config\" section")
+	}
+
+	// An absent or empty feeConfig makes Subnet-EVM fall back to its default fee config (minBaseFee 25 gwei).
+	if len(parsed.Config.FeeConfig) > 0 {
+		if err := checkMinBaseFee("config.feeConfig", parsed.Config.FeeConfig); err != nil {
+			return err
+		}
+	}
+	// When the FeeManager precompile activates, its initialFeeConfig replaces the genesis feeConfig.
+	if fm := parsed.Config.FeeManagerConfig; fm != nil && fm.InitialFeeConfig != nil {
+		if err := checkMinBaseFee("config.feeManagerConfig.initialFeeConfig", fm.InitialFeeConfig); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func checkMinBaseFee(path string, feeConfig map[string]json.RawMessage) error {
+	raw, ok := feeConfig["minBaseFee"]
+	if !ok || string(raw) == "null" {
+		return fmt.Errorf("genesis %s.minBaseFee is required and must be greater than 0", path)
+	}
+	// Decode exactly as Subnet-EVM does (*big.Int from a JSON number).
+	var minBaseFee big.Int
+	if err := json.Unmarshal(raw, &minBaseFee); err != nil {
+		return fmt.Errorf("genesis %s.minBaseFee is invalid (%s): %w", path, raw, err)
+	}
+	if minBaseFee.Sign() <= 0 {
+		return fmt.Errorf("genesis %s.minBaseFee must be greater than 0 (got %s): Subnet-EVM cannot build a block with a zero base fee, so the chain would never produce blocks beyond genesis", path, minBaseFee.String())
+	}
+	return nil
 }
 
 // BuildNodeURI returns validator endpoint as http://host:9650.
