@@ -15,5 +15,6 @@ go build -o create-subnet .
 export PLATFORM_CLI_KEY_PASSWORD=[WALLET_PASSWORD]
 
 Note:  by default, wallet stored in platform-cli keystore.  This wallet is password protected.
+Note:  -rpc endpoint our own rpc node synced to Fuji's C and P public chains.
 
 ubuntu@ip-10-8-3-214: /tbcasoft/avalanche-deploy-with-my-notes/tools/create-subnet$ ./create-subnet -network=fuji -key-name=my-l1-key-admin-created-from-platform-cli -rpcurl=http://18.219.181.165:9650
