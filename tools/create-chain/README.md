@@ -30,4 +30,4 @@ ubuntu@ip-10-8-3-214: /tbcasoft/avalanche-deploy-with-my-notes/tools/create-chai
 -output-file="create-chain"
 
 ## Post Steps
-1. **Setup validators+**
+1. **Setup 5 validators+, each with a weight of 20**

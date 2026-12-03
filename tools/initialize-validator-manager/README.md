@@ -9,7 +9,9 @@
 1. **This utility sets up the L1 smart contracts that manage validators after conversion**
    - It deploys the ValidatorManager implementation and upgrades the genesis proxy to use it.
    - Initializes settings such as the subnet ID and validator churn limits.
-   - max-churn-percent** set this to 50 (50%) or 100 (100%) at launch. Setting it to 50% allows you to add a 3rd equal-weight validator immediately without hitting the cap. Setting it to 100% completely removes churn friction while you are bootstrapping your initial cluster.
+   - max-churn-percent** set this to 50 (50%) or 100 (100%) at launch. Setting it to 50% allows you to add a 3rd equal-weight validator immediately without hitting the cap. 
+   - Setting it to 100% completely removes churn friction while you are bootstrapping your initial cluster. 
+   - ** HOWEVER, the ValidatorManager implementation allows a max value of 20%!**
    - churn-period** period you need to wait before adding validator if you hit the max churn percentage.  Recommend 3600 (1 hour) as you only have to wait 60 minutes before adding the next one.
 2. **For the default PoA configuration, deploys a PoAManager and transfers manager ownership to it.**
 3. **Collects the initial validators’ details, obtains a signed Warp message for the conversion, and calls initializeValidatorSet on the proxy.**
@@ -26,7 +28,7 @@ ubuntu@ip-10-8-3-214:/data/tbcasoft/avalanche-deploy/tools/initialize-validator-
 --network="fuji" \
 --validator-ips={{ validator_ips  NOTE: it appends port 9650 }} \
 --churn-period=100 \
---max-churn-percent=100 \
+--max-churn-percent=20 \
 --contracts-path="/data/tbcasoft/icm-services" \
 --local-sig-agg=true \
 --sig-agg-url="http://18.227.100.19:8090" \
