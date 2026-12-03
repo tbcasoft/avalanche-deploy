@@ -419,11 +419,11 @@ func deployImplementation(ctx context.Context, contractsPath, rpcURL, privKey, m
 	var contract string
 	switch managerType {
 	case "poa":
-		contract = "contracts/validator-manager/ValidatorManager.sol:ValidatorManager"
+		contract = "icm-contracts/avalanche/validator-manager/ValidatorManager.sol:ValidatorManager"
 	case "native-staking":
-		contract = "contracts/validator-manager/NativeTokenStakingManager.sol:NativeTokenStakingManager"
+		contract = "icm-contracts/avalanche/validator-manager/NativeTokenStakingManager.sol:NativeTokenStakingManager"
 	case "erc20-staking":
-		contract = "contracts/validator-manager/ERC20TokenStakingManager.sol:ERC20TokenStakingManager"
+		contract = "icm-contracts/avalanche/validator-manager/ERC20TokenStakingManager.sol:ERC20TokenStakingManager"
 	default:
 		return "", "", fmt.Errorf("unknown manager type: %s", managerType)
 	}
