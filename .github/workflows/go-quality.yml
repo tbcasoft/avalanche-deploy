@@ -1,6 +1,6 @@
 name: Go Quality
 
-# gofmt + go vet for the Go tools. Terraform fmt/validate gates already run for
+# Go formatting, vet, and focused unit tests. Terraform fmt/validate gates already run for
 # every root (all clouds) via `make test-incremental` in incremental.yml.
 
 on:
@@ -16,7 +16,7 @@ on:
       - ".github/workflows/go-quality.yml"
   workflow_dispatch:
 
-# Least privilege: this workflow only checks out code and runs gofmt/go vet.
+# Least privilege: this workflow only checks out code and runs Go checks.
 permissions:
   contents: read
 
@@ -31,6 +31,7 @@ jobs:
         tool:
           - create-l1
           - initialize-validator-manager
+          - deploy-ictt
 
     defaults:
       run:
@@ -57,3 +58,7 @@ jobs:
 
       - name: go vet
         run: go vet ./...
+
+      - name: ICTT unit tests
+        if: matrix.tool == 'deploy-ictt'
+        run: go test -race ./...

@@ -1,0 +1,20 @@
+[profile.default]
+src = "contracts"
+out = "out"
+libs = ["lib"]
+solc_version = "0.8.25"
+evm_version = "shanghai"
+optimizer = true
+optimizer_runs = 200
+bytecode_hash = "none"
+auto_detect_remappings = false
+remappings = [
+  "icm-contracts/=lib/icm-contracts/",
+  "@openzeppelin/contracts@5.0.2/=lib/icm-contracts/lib/openzeppelin-contracts-upgradeable/lib/openzeppelin-contracts/contracts/",
+  "@openzeppelin/contracts/=lib/icm-contracts/lib/openzeppelin-contracts-upgradeable/lib/openzeppelin-contracts/contracts/",
+  "@openzeppelin/contracts-upgradeable@5.0.2/=lib/icm-contracts/lib/openzeppelin-contracts-upgradeable/contracts/",
+  "@avalabs/subnet-evm-contracts@1.2.2/=lib/icm-contracts/lib/subnet-evm/contracts/",
+  "@teleporter/=lib/icm-contracts/contracts/teleporter/",
+  "@utilities/=lib/icm-contracts/contracts/utilities/",
+  "@mocks/=lib/icm-contracts/contracts/mocks/",
+]

@@ -182,6 +182,13 @@ The ICM Relayer listens for Avalanche Warp Messages on source blockchains, aggre
 make k8s-icm-relayer SUBNET_ID=$SUBNET_ID CHAIN_ID=$CHAIN_ID RELAYER_KEY=0x...
 ```
 
+### ERC-20 Token Bridging (ICTT)
+
+Use the [Go ICTT deployment tool](../../tools/deploy-ictt/README.md) to deploy a
+test ERC-20 and `ERC20TokenHome` on Fuji C-Chain, plus `ERC20TokenRemote` on your
+L1. It requires existing Teleporter registries and uses the relayer above to
+deliver remote registration. Contracts cannot be deployed on the P-Chain.
+
 ## Safe Multisig
 
 See [SAFE.md](SAFE.md) for deploying Gnosis Safe infrastructure.
