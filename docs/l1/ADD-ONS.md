@@ -182,6 +182,14 @@ The ICM Relayer listens for Avalanche Warp Messages on source blockchains, aggre
 make k8s-icm-relayer SUBNET_ID=$SUBNET_ID CHAIN_ID=$CHAIN_ID RELAYER_KEY=0x...
 ```
 
+### ERC-20 interchain token
+
+To deploy a fixed-supply ERC-20 and TokenHome on Fuji, and an ERC20TokenRemote
+on your L1, see [deploy-ictt](../../tools/deploy-ictt/README.md). The default
+relayer configuration above handles off-chain registry messages, not the
+Teleporter messages required by this token flow; configure a Teleporter relayer
+as described there.
+
 ## Safe Multisig
 
 See [SAFE.md](SAFE.md) for deploying Gnosis Safe infrastructure.
