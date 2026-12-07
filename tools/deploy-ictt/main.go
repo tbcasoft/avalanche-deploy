@@ -65,6 +65,12 @@ func main() {
 	}
 }
 
+// positiveInt returns string value s as an integer.  It interprets in the given base, and returns int value and a boolean indicating success
+//
+// Args
+//
+//	s is the string value to convert as an integer.
+//	label a user-friendly name of s
 func positiveInt(s, label string) (*big.Int, error) {
 	n, ok := new(big.Int).SetString(s, 10)
 	if !ok || n.Sign() <= 0 || n.BitLen() > 256 {
@@ -73,6 +79,12 @@ func positiveInt(s, label string) (*big.Int, error) {
 	return n, nil
 }
 
+// address translates input hex address as a valid Ethereum address.
+// Returns a Ethereum account representation as a 20 byte address.
+//
+// Args:
+//
+//	s is the hex value to which we will translate to an  Ethereum address.
 func address(s, label string) (common.Address, error) {
 	if !common.IsHexAddress(s) {
 		return common.Address{}, fmt.Errorf("%s must be a nonzero EVM address", label)
@@ -84,6 +96,7 @@ func address(s, label string) (common.Address, error) {
 	return a, nil
 }
 
+// privateKey return env as an ECDSA private key.
 func privateKey(env string) (*ecdsa.PrivateKey, error) {
 	s := strings.TrimPrefix(strings.TrimSpace(os.Getenv(env)), "0x")
 	k, err := crypto.HexToECDSA(s)
@@ -95,7 +108,7 @@ func privateKey(env string) (*ecdsa.PrivateKey, error) {
 
 func blockchainID(ctx context.Context, client ethereum.ContractCaller) ([32]byte, error) {
 	var id [32]byte
-	warp := common.HexToAddress("0x0200000000000000000000000000000000000005")
+	warp := common.HexToAddress("0x0200000000000000000000000000000000000005") //Warp precompile address
 	data := crypto.Keccak256([]byte("getBlockchainID()"))[:4]
 	result, err := client.CallContract(ctx, ethereum.CallMsg{To: &warp, Data: data}, nil)
 	if err != nil {
@@ -111,6 +124,9 @@ func blockchainID(ctx context.Context, client ethereum.ContractCaller) ([32]byte
 	return id, nil
 }
 
+// checkRegistry fetch the TeleporterMessenger implementation the TeleporterRegistry is currently pointing to.
+//
+// Returns the implementation the registry is currently pointing to.
 func checkRegistry(ctx context.Context, client ethclient.Client, addr common.Address) (common.Address, error) {
 	code, err := client.CodeAt(ctx, addr, nil)
 	if err != nil {
@@ -119,12 +135,16 @@ func checkRegistry(ctx context.Context, client ethclient.Client, addr common.Add
 	if len(code) == 0 {
 		return common.Address{}, errors.New("registry has no contract code")
 	}
+
 	r, err := registry.NewTeleporterRegistry(addr, client)
 	if err != nil {
 		return common.Address{}, err
 	}
+
 	opts := &bind.CallOpts{Context: ctx}
-	messenger, err := r.GetLatestTeleporter(opts)
+
+	messenger, err := r.GetLatestTeleporter(opts) //fetch who TeleporterMessenger implementation the registry is currently pointing to.
+
 	if err != nil {
 		return common.Address{}, fmt.Errorf("read latest Teleporter messenger: %w", err)
 	}
@@ -217,16 +237,18 @@ func run(ctx context.Context, c config) error {
 		return err
 	}
 
-	hc, err := ethclient.DialContext(ctx, c.fujiRPC)
+	hc, err := ethclient.DialContext(ctx, c.fujiRPC) //connects to Fuji rpc endpoint with Context
 	if err != nil {
 		return fmt.Errorf("connect Fuji: %w", err)
 	}
 	defer hc.Close()
-	rc, err := ethclient.DialContext(ctx, c.l1RPC)
+
+	rc, err := ethclient.DialContext(ctx, c.l1RPC) //connects to your L1 rpc endpoint with Context
 	if err != nil {
 		return fmt.Errorf("connect L1: %w", err)
 	}
 	defer rc.Close()
+
 	hid, err := hc.ChainID(ctx)
 	if err != nil {
 		return fmt.Errorf("Fuji chain ID: %w", err)
@@ -246,54 +268,67 @@ func run(ctx context.Context, c config) error {
 	if err != nil {
 		return fmt.Errorf("L1: %w", err)
 	}
+
 	if hwarp == rwarp {
 		return errors.New("Fuji and L1 have the same Avalanche blockchain ID")
 	}
-	fujiWarp, err := ids.FromString("yH8D7ThNJkxmtkuv2jgBa4P1Rn3Qpr4pPr7QYNfcdoS6k6HWp")
+	fujiWarp, err := ids.FromString("yH8D7ThNJkxmtkuv2jgBa4P1Rn3Qpr4pPr7QYNfcdoS6k6HWp") //default Fuji C-chain blockchain ID
+
 	if err != nil {
 		return fmt.Errorf("invalid Fuji blockchain ID constant: %w", err)
 	}
 	if hwarp != [32]byte(fujiWarp) || rwarp != [32]byte(expectedWarp) {
 		return fmt.Errorf("unexpected Avalanche blockchain IDs: Fuji=%s L1=%s", ids.ID(hwarp), ids.ID(rwarp))
 	}
-	hmsg, err := checkRegistry(ctx, hc, hr)
+
+	currentTeleporterMessengerImplAddrWithinFuji, err := checkRegistry(ctx, hc, hr)
 	if err != nil {
 		return fmt.Errorf("Fuji registry: %w", err)
 	}
-	rmsg, err := checkRegistry(ctx, rc, rr)
+
+	currentTeleporterMessengerImplAddrWithinYourL1, err := checkRegistry(ctx, rc, rr)
 	if err != nil {
 		return fmt.Errorf("L1 registry: %w", err)
 	}
-	if hmsg != rmsg {
-		return fmt.Errorf("latest Teleporter messenger addresses differ: Fuji %s, L1 %s", hmsg, rmsg)
+
+	if currentTeleporterMessengerImplAddrWithinFuji != currentTeleporterMessengerImplAddrWithinYourL1 {
+		return fmt.Errorf("latest Teleporter messenger addresses differ: Fuji %s, L1 %s", currentTeleporterMessengerImplAddrWithinFuji, currentTeleporterMessengerImplAddrWithinYourL1)
 	}
-	ha, err := bind.NewKeyedTransactorWithChainID(hkey, hid)
+
+	fujiTxnSigner, err := bind.NewKeyedTransactorWithChainID(hkey, hid) //create a transaction signer from the FUJI private key
 	if err != nil {
 		return err
 	}
-	ha.Context = ctx
-	ra, err := bind.NewKeyedTransactorWithChainID(rkey, rid)
+	fujiTxnSigner.Context = ctx
+
+	L1TxnSigner, err := bind.NewKeyedTransactorWithChainID(rkey, rid) //create a transaction signer from your L1 wallet key
 	if err != nil {
 		return err
 	}
-	ra.Context = ctx
-	parsed, err := abi.JSON(strings.NewReader(tokenABI))
+	L1TxnSigner.Context = ctx
+
+	parsed, err := abi.JSON(strings.NewReader(tokenABI)) //The token smart contract's JSON blueprint that lets apps and users talk to compiled smart contract bytecode on a blockchain
 	if err != nil {
 		return err
 	}
-	bytecode, err := hex.DecodeString(strings.TrimSpace(tokenBin))
+
+	bytecode, err := hex.DecodeString(strings.TrimSpace(tokenBin)) //The token smart contract binary?
 	if err != nil {
 		return err
 	}
-	token, tx, _, err := bind.DeployContract(ha, parsed, bytecode, hc, c.name, c.symbol, recipient, supply)
+
+	//Deploy the token smart contract to the Fuji C-chain.  "recipient" is the destination of the tokens.
+	token, tx, _, err := bind.DeployContract(fujiTxnSigner, parsed, bytecode, hc, c.name, c.symbol, recipient, supply)
 	if err != nil {
 		return fmt.Errorf("deploy token: %w", err)
 	}
+
 	report("token_submitted", token, tx)
 	if err = wait(ctx, hc, tx, c.timeout); err != nil {
 		return err
 	}
-	homeAddr, tx, homeContract, err := home.DeployERC20TokenHome(ha, hc, hr, hm, big.NewInt(1), token, 18)
+
+	homeAddr, tx, homeContract, err := home.DeployERC20TokenHome(fujiTxnSigner, hc, hr, hm, big.NewInt(1), token, 18) //Deploy the TokenHome smart contract on the C-chain
 	if err != nil {
 		return fmt.Errorf("deploy home: %w", err)
 	}
@@ -301,7 +336,8 @@ func run(ctx context.Context, c config) error {
 	if err = wait(ctx, hc, tx, c.timeout); err != nil {
 		return err
 	}
-	remoteAddr, tx, remoteContract, err := remote.DeployERC20TokenRemote(ra, rc, remote.TokenRemoteSettings{
+
+	remoteAddr, tx, remoteContract, err := remote.DeployERC20TokenRemote(L1TxnSigner, rc, remote.TokenRemoteSettings{ //Deploy the TokenRemote to your L1 chain.
 		TeleporterRegistryAddress: rr, TeleporterManager: rm, MinTeleporterVersion: big.NewInt(1),
 		TokenHomeBlockchainID: hwarp, TokenHomeAddress: homeAddr, TokenHomeDecimals: 18,
 	}, c.name, c.symbol, 18)
@@ -312,7 +348,8 @@ func run(ctx context.Context, c config) error {
 	if err = wait(ctx, rc, tx, c.timeout); err != nil {
 		return err
 	}
-	tx, err = remoteContract.RegisterWithHome(ra, remote.TeleporterFeeInfo{Amount: big.NewInt(0)})
+
+	tx, err = remoteContract.RegisterWithHome(L1TxnSigner, remote.TeleporterFeeInfo{Amount: big.NewInt(0)}) //Invoke the registrWithHome on the TokenRemote contract.
 	if err != nil {
 		return fmt.Errorf("submit registration: %w", err)
 	}
@@ -320,6 +357,7 @@ func run(ctx context.Context, c config) error {
 	if err = wait(ctx, rc, tx, c.timeout); err != nil {
 		return err
 	}
+
 	fmt.Println(`{"stage":"registration_relay_pending"}`)
 	relayCtx, cancel := context.WithTimeout(ctx, c.relayTimeout)
 	defer cancel()
