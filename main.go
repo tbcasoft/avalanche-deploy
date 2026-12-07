@@ -394,7 +394,7 @@ func runDeploy(ctx context.Context) error {
 	fmt.Println("Fuji Blockchain ID:", bytes32Hex(fujiBlockchainID))
 	fmt.Println("L1 Blockchain ID:", bytes32Hex(l1BlockchainID))
 
-	// 1. Deploy the underlying ERC-20 on Fuji.
+	// 1. Deploy the underlying ERC-20 on Fuji.  The demo tokens are minted to the deployer wallet passed in fuji.Auth.From
 	token, err := deployContract(ctx, fuji, fujiTokenArtifact, tokenName, tokenSymbol, supply, fuji.Auth.From)
 	if err != nil {
 		return err
