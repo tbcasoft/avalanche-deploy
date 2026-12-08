@@ -39,15 +39,15 @@ From this directory, set keys without putting them in shell history or passing
 them as command-line arguments. Use dedicated, funded deployer accounts.
 
 ```bash
-set -o pipefail
-read -rs -p "Fuji deployer private key: " FUJI_PRIVATE_KEY; echo
-read -rs -p "L1 deployer private key: " L1_PRIVATE_KEY; echo
+echo "The following private keys are used to sign transaction on the Fuji and L1 networks.  Your EVM wallet can be used for both as long as it has enough funds."
+export FUJI_PRIVATE_KEY="0x..."
+export L1_PRIVATE_KEY="0x..."
 
-FUJI_PRIVATE_KEY="$FUJI_PRIVATE_KEY" L1_PRIVATE_KEY="$L1_PRIVATE_KEY" go run . \
+go run . \
   --l1-rpc "https://YOUR_L1_RPC/ext/bc/YOUR_BLOCKCHAIN_ID/rpc" \
   --l1-chain-id "99999" \
   --l1-blockchain-id "YOUR_L1_BLOCKCHAIN_ID" \
-  --home-registry "0xYOUR_FUJI_REGISTRY" \
+  --home-registry "0xFuji TeleporterRegistry address" \
   --remote-registry "0xYOUR_L1_REGISTRY" \
   --home-manager "0xYOUR_FUJI_MANAGER" \
   --remote-manager "0xYOUR_L1_MANAGER" \

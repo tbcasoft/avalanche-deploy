@@ -27,6 +27,9 @@ import (
 	"github.com/ava-labs/subnet-evm/ethclient"
 )
 
+// Artifacts created for the demo token smart contract.
+// The artifacts are located on your build machine, ubuntu@ip-10-8-3-214:/data/tbcasoft/avalanche-deploy-with-my-notes/tools/deploy-ictt/artifacts
+//
 //go:embed artifacts/contracts_FixedSupplyToken_sol_FixedSupplyToken.abi
 var tokenABI string
 
@@ -48,9 +51,9 @@ func main() {
 	flag.StringVar(&c.l1BlockchainID, "l1-blockchain-id", "", "Expected L1 Avalanche blockchain ID (CB58)")
 	flag.StringVar(&c.homeRegistry, "home-registry", "", "Fuji TeleporterRegistry address")
 	flag.StringVar(&c.remoteRegistry, "remote-registry", "", "L1 TeleporterRegistry address")
-	flag.StringVar(&c.homeManager, "home-manager", "", "Fuji Teleporter manager address")
-	flag.StringVar(&c.remoteManager, "remote-manager", "", "L1 Teleporter manager address")
-	flag.StringVar(&c.recipient, "recipient", "", "Initial token recipient address")
+	flag.StringVar(&c.homeManager, "home-manager", "", "Address of wallet authorized to manage TokenHome’s Teleporter settings—not a specific predeployed contract on Fuji.")
+	flag.StringVar(&c.remoteManager, "remote-manager", "", "Address of wallet authorized to manage TokenHome’s Teleporter settings—not a specific predeployed contract on your L1.")
+	flag.StringVar(&c.recipient, "recipient", "", "Initial recipient address of the demo tokens.")
 	flag.StringVar(&c.name, "name", "", "Token name")
 	flag.StringVar(&c.symbol, "symbol", "", "Token symbol")
 	flag.StringVar(&c.supply, "supply", "", "Initial supply in base units (18 decimals)")
@@ -285,22 +288,26 @@ func run(ctx context.Context, c config) error {
 	if err != nil {
 		return err
 	}
+
+	//Deploy the contracts_FixedSupplyToken.sol smart contract to Fuji.
 	token, tx, _, err := bind.DeployContract(ha, parsed, bytecode, hc, c.name, c.symbol, recipient, supply)
 	if err != nil {
-		return fmt.Errorf("deploy token: %w", err)
+		return fmt.Errorf("attempted to deploy FixedSupplyToken.sol: %w", err)
 	}
-	report("token_submitted", token, tx)
+	report("Transaction submitted to deploy FixedSupplyToken.sol on Fuji", token, tx)
 	if err = wait(ctx, hc, tx, c.timeout); err != nil {
 		return err
 	}
+
 	homeAddr, tx, homeContract, err := home.DeployERC20TokenHome(ha, hc, hr, hm, big.NewInt(1), token, 18)
 	if err != nil {
 		return fmt.Errorf("deploy home: %w", err)
 	}
-	report("home_submitted", homeAddr, tx)
+	report("Transaction submitted to deploy ERC20TokenHome smart contract on fuji", homeAddr, tx)
 	if err = wait(ctx, hc, tx, c.timeout); err != nil {
 		return err
 	}
+
 	remoteAddr, tx, remoteContract, err := remote.DeployERC20TokenRemote(ra, rc, remote.TokenRemoteSettings{
 		TeleporterRegistryAddress: rr, TeleporterManager: rm, MinTeleporterVersion: big.NewInt(1),
 		TokenHomeBlockchainID: hwarp, TokenHomeAddress: homeAddr, TokenHomeDecimals: 18,
@@ -308,19 +315,21 @@ func run(ctx context.Context, c config) error {
 	if err != nil {
 		return fmt.Errorf("deploy remote: %w", err)
 	}
-	report("remote_submitted", remoteAddr, tx)
+	report("Transaction submitted to deploy ERC20TokenRemote smart contract on our L1", remoteAddr, tx)
 	if err = wait(ctx, rc, tx, c.timeout); err != nil {
 		return err
 	}
+
 	tx, err = remoteContract.RegisterWithHome(ra, remote.TeleporterFeeInfo{Amount: big.NewInt(0)})
 	if err != nil {
 		return fmt.Errorf("submit registration: %w", err)
 	}
-	report("registration_submitted", remoteAddr, tx)
+	report("Transaction submitted to register my L1 ERC20TokenRemote smart contract with ERC20TokenHome smart contract on fuji", remoteAddr, tx)
 	if err = wait(ctx, rc, tx, c.timeout); err != nil {
 		return err
 	}
-	fmt.Println(`{"stage":"registration_relay_pending"}`)
+
+	fmt.Println(`{"stage":"Waiting for TokenHome smart contract on fuji to process our registration."}`)
 	relayCtx, cancel := context.WithTimeout(ctx, c.relayTimeout)
 	defer cancel()
 	for {
@@ -329,12 +338,12 @@ func run(ctx context.Context, c config) error {
 			return fmt.Errorf("check registration: %w", err)
 		}
 		if settings.Registered {
-			fmt.Println(`{"stage":"registration_complete"}`)
+			fmt.Println(`{"stage":TokenHome smart contract on fuji processed our registration."}`)
 			return nil
 		}
 		select {
 		case <-relayCtx.Done():
-			return fmt.Errorf("registration not observed on home: %w; check relayer and submitted transaction", relayCtx.Err())
+			return fmt.Errorf("we did not observe registration on ERC20TokenHome within fuji: %w; check relayer and submitted transaction", relayCtx.Err())
 		case <-time.After(5 * time.Second):
 		}
 	}
