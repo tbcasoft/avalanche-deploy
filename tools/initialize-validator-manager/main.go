@@ -535,7 +535,7 @@ func gatherValidatorInfo(ctx context.Context, validatorIPsStr, rpcURL string) ([
 		validators = append(validators, ValidatorInfo{
 			NodeID:    nodeID,
 			PublicKey: pop.PublicKey[:],
-			Weight:    1000, // Default weight
+			Weight:    49463, // Must match your validator's weight registered to the P-chain.
 		})
 	}
 
