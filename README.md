@@ -46,6 +46,7 @@ docs/         Guides and reference docs
 
 ## Documentation
 
+- [Same-L1 ERC-20 demo](tools/deploy-ictt/cmd/l1-token-demo/README.md) — Go command to create a token, mint to source, then transfer source -> A -> B
 - [L1 Deployment](docs/l1/DEPLOYMENT.md) — Full L1 runbook
 - [Primary Network](docs/primary-network/DEPLOYMENT.md) — Validator deployment, snapshots, migration
 - [Add-ons](docs/l1/ADD-ONS.md) — Blockscout, faucet, eRPC, The Graph, ICM Relayer, Safe
