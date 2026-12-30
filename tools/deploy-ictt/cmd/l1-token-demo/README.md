@@ -1,0 +1,84 @@
+# Same-L1 ERC-20 demo (Go)
+
+Deploy a new fixed-supply ERC-20 **directly on your Fuji-connected EVM L1**,
+mint its initial supply to the source wallet, transfer source -> wallet A,
+then transfer wallet A -> wallet B. All three transactions use your L1 RPC.
+This does not use Fuji C-Chain, ICTT, Teleporter, a relayer, or a token bridge.
+It reuses the repository's compiled OpenZeppelin-based `FixedSupplyToken`
+contract (18 decimals); there is no subsequent mint function.
+
+## Requirements
+
+- Go with the Go 1.25.10 toolchain. Commands below select it automatically
+  using `GOTOOLCHAIN`; a newer host Go can download it when needed. The
+  repository's native dependencies currently fail to build with Go 1.27.
+- Your L1 EVM RPC URL and **decimal EVM chain ID**, not its Avalanche
+  blockchain ID. The RPC-reported chain ID must match `--chain-id`.
+- Three distinct EVM wallets. Source and A must each already hold enough
+  **native L1 gas tokens**. ERC-20 tokens cannot pay gas. B only receives
+  tokens and needs neither a private key nor gas funds.
+- Source and A keys on a trusted local machine. Do not send keys to anyone,
+  commit them, or paste them into command-line flags. Environment variables
+  may be visible to privileged processes; do not run this on a shared host.
+- An L1 supporting Shanghai EVM bytecode and allowing the source to deploy
+  contracts and both signing wallets to transact under any configured
+  Subnet-EVM allowlists.
+
+## Run
+
+From `tools/deploy-ictt`, read dedicated test-wallet keys without echoing them
+or saving their values in shell history (Bash):
+
+```bash
+read -rsp 'Source private key: ' SOURCE_PRIVATE_KEY; echo
+export SOURCE_PRIVATE_KEY
+read -rsp 'Wallet A private key: ' WALLET_A_PRIVATE_KEY; echo
+export WALLET_A_PRIVATE_KEY
+
+GOTOOLCHAIN=go1.25.10 go run ./cmd/l1-token-demo \
+  --rpc 'https://YOUR_L1_RPC/ext/bc/YOUR_BLOCKCHAIN_ID/rpc' \
+  --chain-id '99999' \
+  --wallet-b '0xYOUR_WALLET_B_ADDRESS' \
+  --name 'Demo Token' \
+  --symbol 'DEMO' \
+  --supply '1000000000000000000000' \
+  --to-a '100000000000000000000' \
+  --to-b '50000000000000000000' > l1-token-demo.jsonl
+
+unset SOURCE_PRIVATE_KEY WALLET_A_PRIVATE_KEY
+```
+
+Replace the RPC, chain ID, and B address. Source and A addresses are derived
+from their private keys. The example creates **1,000 DEMO**, sends **100 DEMO**
+to A, then **50 DEMO** from A to B. Final balances: source **900**, A **50**,
+B **50**. All amount flags use integer base units: `10^18` units = 1 DEMO.
+The required ordering is `supply >= to-a >= to-b > 0`.
+
+The command checks chain identity and positive native balances before sending.
+A positive gas balance does not guarantee sufficient funds; transaction
+estimation/submission errors are reported and stop the flow. It records
+transaction hashes and the token address as JSON lines immediately after each
+submission, checks successful receipts, and verifies all three token balances
+after deployment and each transfer. Only a final `"stage":"complete"` line
+means the entire flow succeeded. `--timeout` defaults to 5 minutes for preflight
+and each transaction stage. The tool does not verify the L1's Fuji affiliation:
+confirm the endpoint and chain ID yourself.
+
+**Recovery:** The three transactions are not atomic. On failure, earlier
+successful steps remain on-chain. A receipt timeout or interrupted RPC call
+can leave a transaction pending or mined; inspect the recorded transactions
+and wallet history before proceeding. Re-running always deploys a **new token**
+and repeats the flow, spending more gas; it does not resume a partial run.
+Use dedicated idle test wallets: concurrent transactions or token movements
+can invalidate nonce selection or exact-balance checks.
+
+To build a standalone binary and run the focused tests:
+
+```bash
+GOTOOLCHAIN=go1.25.10 go build -o /tmp/l1-token-demo ./cmd/l1-token-demo
+GOTOOLCHAIN=go1.25.10 go test ./cmd/l1-token-demo
+```
+
+Solidity sources and reproducible artifact build instructions are in the
+[parent tool](../../README.md#rebuild-the-token-artifacts). No Node.js or
+Solidity compiler is needed to build or run the Go command.

@@ -1,5 +1,9 @@
 # Deploy an ERC-20 interchain token
 
+For token creation and wallet-to-wallet transfers **entirely on your L1**, use
+the [same-L1 Go demo](cmd/l1-token-demo/README.md) instead. It requires no
+cross-chain infrastructure.
+
 This tool deploys a fixed-supply, 18-decimal ERC-20 and an `ERC20TokenHome`
 on Fuji C-Chain, then an `ERC20TokenRemote` on an Avalanche L1. It submits
 `registerWithHome` on the L1 and waits until registration is visible on Fuji.

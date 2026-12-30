@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"crypto/ecdsa"
-	_ "embed"
 	"encoding/hex"
 	"errors"
 	"flag"
@@ -14,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/ava-labs/avalanche-deploy/tools/deploy-ictt/artifacts"
 	"github.com/ava-labs/avalanchego/ids"
 	home "github.com/ava-labs/icm-contracts/abi-bindings/go/ictt/TokenHome/ERC20TokenHome"
 	remote "github.com/ava-labs/icm-contracts/abi-bindings/go/ictt/TokenRemote/ERC20TokenRemote"
@@ -27,14 +27,8 @@ import (
 	"github.com/ava-labs/subnet-evm/ethclient"
 )
 
-// Artifacts created for the demo token smart contract.
-// The artifacts are located on your build machine, ubuntu@ip-10-8-3-214:/data/tbcasoft/avalanche-deploy-with-my-notes/tools/deploy-ictt/artifacts
-//
-//go:embed artifacts/contracts_FixedSupplyToken_sol_FixedSupplyToken.abi
-var tokenABI string
-
-//go:embed artifacts/contracts_FixedSupplyToken_sol_FixedSupplyToken.bin
-var tokenBin string
+var tokenABI = artifacts.TokenABI
+var tokenBin = artifacts.TokenBin
 
 type config struct {
 	fujiRPC, l1RPC, homeRegistry, remoteRegistry    string
