@@ -1,3 +1,6 @@
+###
+# This file is equivalent to our burrito L1 layer.
+###
 # Opt-in remote state backend (S3) for the l1/aws root.
 #
 # Local state (terraform.tfstate in this directory) is the DEFAULT. Nothing in

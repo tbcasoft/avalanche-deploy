@@ -4,6 +4,15 @@ Production infrastructure automation for Avalanche blockchains.
 
 ## Two Paths
 
+| | **Path 1:  Using Avalanche Provided Terraform Scripts** | **Path 2:  execute the stand-alone Golang binary for each step.** |
+|---|---|---|
+| **What** | Using out-of-box Terraform artifact for your deployment. | Exeucte stand-alone Golang binary built by TBCA for each step of the deployment. |
+| **Features** | Validators, archive + pruned RPC, eRPC load balancer (built-in), monitoring, block explorer, faucet, The Graph, ICM Relayer, Safe | Create subnet, chain, convert to subnet to L1, and deploy appropriate smart contracts.|
+| **Guide** | [L1 Deployment](docs/l1/DEPLOYMENT.md) | [Create subnet](tools/create-subnet/README.md) <br/>[Create Chain](tools/create-chain/README.md) <br/>[Convert Subnet to L1](tools/convert-subnet-to-l1/README.md) <br/>[ValidatorManager Smart Contract Deployment](tools/initialize-validator-manager/README.md)|
+
+
+### The following is the out-of-box documentation for "path 1".**
+
 | | **Launch an Avalanche L1** | **Run Primary Network Validators** |
 |---|---|---|
 | **What** | Deploy your own L1 blockchain with validators, RPC nodes, and a full service stack | Operate production Avalanche Primary Network validators |

@@ -532,10 +532,17 @@ func gatherValidatorInfo(ctx context.Context, validatorIPsStr, rpcURL string) ([
 			return nil, fmt.Errorf("failed to get node info from %s: %w", ip, err)
 		}
 
+		/**
+		* TODO: The "weight" metadata is part of the conversionData hash. Does the weight value need to match what is registered to the P-chain for my 2 validators?
+		* Yes—each validator’s weight in ConversionData must exactly match the weight specified for that validator in the P-Chain subnet-to-L1 conversion transaction.
+		* The weight is part of the hashed data, and the repository’s initializer uses it when building the validator set.
+		*
+		* These are the initial weights for your L1; for your two validators, use the two values recorded in the conversion transaction. They need not be equal.
+		 */
 		validators = append(validators, ValidatorInfo{
 			NodeID:    nodeID,
 			PublicKey: pop.PublicKey[:],
-			Weight:    49463, // Must match your validator's weight registered to the P-chain.
+			Weight:    49463,
 		})
 	}
 

@@ -46,5 +46,5 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	fmt.Println("TokenHome smart contract on fuji registered our TokenRemote smart contract:", settings.Registered)
+	fmt.Println("TokenHome smart contract on fuji registered our TokenRemote smart contract?", settings.Registered)
 }
