@@ -107,7 +107,7 @@ func TestDemoFlow(t *testing.T) {
 		t.Run(map[bool]string{false: "partial transfers", true: "entire supply"}[all], func(t *testing.T) {
 			c := testConfig(t)
 			if all {
-				c.toA, c.toB = c.supply, c.supply
+				c.toA, c.toB = c.supply, c.supply //set the walletA and walletB addresses
 			}
 			v, err := validate(c)
 			if err != nil {

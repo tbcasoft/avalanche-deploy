@@ -1,3 +1,21 @@
+# **L1 Wallet Transfer Demo**
+
+Demo of 3 difference erc-20 tokens from:
+
+Source (owner) wallet → Issuer Institutional Wallet (SimplyGo) → Acquirer Institutional Wallet  (PayPay)
+
+Notes:
+- An end user wallet is not involved in this flow.
+- Steps beyond acquirer receiving the tokens will be Hivex backend business process (e.g. current settlement process)
+
+## Repo Layout
+```text
+tools/deploy-ictt/  Runtime config and genesis files (L1 + Primary Network)
+```
+| | **Title Placeholder** | **Title Placeholder** |
+|---|---|---|
+| **Guide** | [Demo](tools/deploy-ictt/cmd/l1-token-demo/README.md) |
+
 # Avalanche Deploy
 
 Production infrastructure automation for Avalanche blockchains.
