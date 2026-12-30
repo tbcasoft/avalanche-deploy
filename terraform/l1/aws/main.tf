@@ -204,6 +204,9 @@ resource "aws_security_group" "rpc" {
   }
 
   # Blockscout Frontend - configurable (runs on RPC node)
+  # This is the user-facing web interface of your chain's block explorer.
+  # While the Blockscout backend indexes raw blockchain data from your L1's RPC nodes into a database,
+  # the frontend is what users interact with to view blocks, transactions, and other chain data.
   ingress {
     description = "Blockscout Frontend"
     from_port   = 4001
@@ -231,6 +234,7 @@ resource "aws_security_group" "rpc" {
   }
 
   # Safe Multisig UI - configurable (runs on RPC node)
+  # Safe is a popular multisig wallet solution for Ethereum and EVM-compatible chains.
   ingress {
     description = "Safe UI"
     from_port   = 3000
@@ -240,6 +244,10 @@ resource "aws_security_group" "rpc" {
   }
 
   # Faucet UI/API - configurable (runs on RPC node)
+  # Faucet an add-on web application and backend service that automatically dispenses small amounts ("drips")
+  # of your L1's native gas token or ERC-20 tokens to users and developers.
+  # When you deploy an L1 using Avalanche tooling (like avalanche-deploy),
+  # the faucet runs as a combined service (typically on port 8010) backed by a pre-funded hot wallet (FAUCET_KEY)
   ingress {
     description = "Faucet"
     from_port   = 8010
@@ -248,7 +256,11 @@ resource "aws_security_group" "rpc" {
     cidr_blocks = var.enable_public_faucet ? ["0.0.0.0/0"] : [local.operator_cidr]
   }
 
-  # Safe Client Gateway - configurable (runs on RPC node, needed by UI)
+  # Safe Client Gateway - configurable (runs on RPC node, needed by UI).
+  # It's the single API facade and middleware bridge that connects user-facing Safe wallets (web, iOS, Android) to Safe's backend infrastructure services.
+  # The Safe Client Gateway is required for the Safe UI to function properly.
+  # When you deploy Safe multisig infrastructure on an Avalanche L1 (such as via make safe or make k8s-safe in avalanche-deploy),
+  # the Safe UI never talks directly to the databases or blockchain indexers—it talks exclusively to the Safe Client Gateway.
   ingress {
     description = "Safe Client Gateway"
     from_port   = 8003
@@ -385,8 +397,13 @@ resource "aws_instance" "validators" {
 
   metadata_options {
     http_endpoint               = "enabled"
+    ##
+    # a security setting that determines whether your EC2 instances enforce session-oriented authentication when accessing the Instance Metadata Service
+    # When set to "required", the instance will reject any requests that do not include a valid session token, enhancing security by preventing unauthorized access to instance metadata.
+    # In Terraform's aws_instance resource, it controls how processes and containers on your Avalanche nodes retrieve sensitive instance data and temporary IAM role credentials from 169.254.169.254:
+    ##
     http_tokens                 = "required"
-    http_put_response_hop_limit = 2
+    http_put_response_hop_limit = 2 # an AWS EC2 security setting that controls how many network hops a session token response can travel
   }
 
   root_block_device {
