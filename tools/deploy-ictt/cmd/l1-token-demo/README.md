@@ -4,7 +4,7 @@ Deploy a new fixed-supply ERC-20 **directly on your Fuji-connected EVM L1**,
 mint its initial supply to the source wallet, transfer source -> wallet A,
 then transfer wallet A -> wallet B. All three transactions use your L1 RPC.
 This does not use Fuji C-Chain, ICTT, Teleporter, a relayer, or a token bridge.
-It reuses the repository's compiled OpenZeppelin-based `FixedSupplyToken`
+It reuses the repository's compiled OpenZeppelin-based `./tools/deploy-ictt/contracts/FixedSupplyToken.sol`
 contract (18 decimals); there is no subsequent mint function.
 
 ## Requirements
@@ -67,7 +67,9 @@ confirm the endpoint and chain ID yourself.
 **Recovery:** The three transactions are not atomic. On failure, earlier
 successful steps remain on-chain. A receipt timeout or interrupted RPC call
 can leave a transaction pending or mined; inspect the recorded transactions
-and wallet history before proceeding. Re-running always deploys a **new token**
+and wallet history before proceeding. 
+
+**Re-running always deploys a new token**
 and repeats the flow, spending more gas; it does not resume a partial run.
 Use dedicated idle test wallets: concurrent transactions or token movements
 can invalidate nonce selection or exact-balance checks.
