@@ -150,7 +150,13 @@ func run(ctx context.Context, c config, out io.Writer) error {
 	return execute(ctx, client, c, v, out)
 }
 
-// execute
+// execute performs:
+//
+//	Deploy demo token smart contract to your L1.
+//	Transfer from source wallet --> walletA via invoking smart contract transfer() behavior.
+//	Check source wallet and walletA balance after transfer.
+//	Transfer from walletA --> walletB via invoking smart contract transfer() behavior.
+//	Check walletA and walletB balance after transfer.
 func execute(ctx context.Context, client backend, c config, v *inputs, out io.Writer) error {
 	preCtx, cancel := context.WithTimeout(ctx, c.timeout)
 	defer cancel()
