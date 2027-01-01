@@ -1,6 +1,6 @@
 # Same-L1 ERC-20 demo (Go)
 
-- Deploy a new fixed-supply ERC-20 **directly on your Fuji-connected EVM L1**
+- Deploy a new fixed-supply ERC-20 **directly on your L1**
 - Mint its initial supply to the source wallet.
 - Transfer source wallet -> wallet A.
 - Then transfer wallet A -> wallet B. 
@@ -12,9 +12,6 @@ contract (18 decimals); there is no subsequent mint function.
 
 ## Requirements
 
-- Go with the Go 1.25.10 toolchain. Commands below select it automatically
-  using `GOTOOLCHAIN`; a newer host Go can download it when needed. The
-  repository's native dependencies currently fail to build with Go 1.27.
 - Your L1 EVM RPC URL and **decimal EVM chain ID**, not its Avalanche
   blockchain ID. The RPC-reported chain ID must match `--chain-id`.
 - Three distinct EVM wallets. Source and A must each already hold enough
@@ -29,8 +26,8 @@ contract (18 decimals); there is no subsequent mint function.
 
 ## Prerequisites
 
-- Source wallet with enough test AVAX to pay for fees.
-- Wallet A with enough test AVAX to pay for fees.
+- The actual transfer happens on the L1, source wallet with enough native L1` to pay for transfer transactions fee.
+- The actual transfer happens on the L1, Wallet A with enough native L1` to pay for transfer transactions fee.
 - Wallet B.  No fees required as it's only the receiver of the tokens.
 
 ## Run
@@ -41,11 +38,12 @@ Add `--multi-token` to deploy three separate demo ERC-20 contracts named and
 symbolized **XSGD**, **JPYSC**, and **KRWSC**. Each contract mints `--supply`
 to the same source address derived from `SOURCE_PRIVATE_KEY` (`v.sourceKey`).
 Tokens are balances at that address, not values stored inside the private key.
-These are newly deployed demo tokens, not existing stablecoin contracts.
 
 All three deployments finish before any transfers. The command then sends
 XSGD source -> A -> B, followed by KRWSC source -> A -> B. JPYSC remains
-entirely at source. `--supply`, `--to-a`, and `--to-b` apply independently to
+entirely at source. 
+
+`--supply`, `--to-a`, and `--to-b` apply independently to
 each token; `--name` and `--symbol` are ignored in this mode.
 
 After setting the keys as described below, run from `tools/deploy-ictt`:
