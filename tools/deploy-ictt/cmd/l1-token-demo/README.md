@@ -46,7 +46,11 @@ entirely at source.
 `--supply`, `--to-a`, and `--to-b` apply independently to
 each token; `--name` and `--symbol` are ignored in this mode.
 
-After setting the keys as described below, run from `tools/deploy-ictt`:
+read -rsp 'Source private key: ' SOURCE_PRIVATE_KEY; echo
+export SOURCE_PRIVATE_KEY
+read -rsp 'Wallet A private key: ' WALLET_A_PRIVATE_KEY; echo
+export WALLET_A_PRIVATE_KEY
+exxport RPC="http://13.58.125.163:9650/ext/bc/2hcLrn5S2zRWU56ddAJhzYy5DFopEhKsK3p1JgSWG3pYiyjDYT/rpc"
 
 ```bash
 GOTOOLCHAIN=go1.25.10 go run ./cmd/l1-token-demo \
@@ -56,7 +60,15 @@ GOTOOLCHAIN=go1.25.10 go run ./cmd/l1-token-demo \
   --wallet-b '0xYOUR_WALLET_B_ADDRESS' \
   --supply '1000000000000000000000' \
   --to-a '100000000000000000000' \
-  --to-b '50000000000000000000' > l1-token-demo.jsonl
+  --to-b '50000000000000000000' > l1-multi-token-demo.jsonl
+  
+ ubuntu@ip-10-8-3-214:/data/tbcasoft/avalanche-deploy/tools/deploy-ictt/cmd/l1-token-demo$ ./l1-token-demo --multi-token \
+--rpc $RPC \
+--chain-id '64812' \
+--wallet-b '0x458b093AdD4138AE796E95744844a6bEA04F3196' \
+--supply '1000000000000000000000' \
+--to-a '100000000000000000000' \
+--to-b '50000000000000000000' > l1-multi-token-demo.jsonl
 ```
 
 Final balances are source **900**, A **50**, B **50** for each of XSGD and
