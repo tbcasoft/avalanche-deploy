@@ -157,6 +157,82 @@ func TestDemoFlow(t *testing.T) {
 	}
 }
 
+func TestMultiTokenFlow(t *testing.T) {
+	for _, all := range []bool{false, true} {
+		t.Run(map[bool]string{false: "partial transfers", true: "entire supply"}[all], func(t *testing.T) {
+			c := testConfig(t)
+			c.multiToken = true
+			c.name, c.symbol = "", "" // Multi-token mode uses fixed names and symbols.
+			if all {
+				c.toA, c.toB = c.supply, c.supply
+			}
+			v, err := validate(c)
+			if err != nil {
+				t.Fatal(err)
+			}
+			gasFunds := new(big.Int).Exp(big.NewInt(10), big.NewInt(22), nil)
+			b := &miningBackend{SimulatedBackend: backends.NewSimulatedBackend(types.GenesisAlloc{
+				v.source:  {Balance: new(big.Int).Set(gasFunds)},
+				v.walletA: {Balance: new(big.Int).Set(gasFunds)},
+			}, 15_000_000)}
+			defer b.Close()
+			var out bytes.Buffer
+			if err := execute(context.Background(), b, c, v, &out); err != nil {
+				t.Fatal(err)
+			}
+			lines := strings.Split(strings.TrimSpace(out.String()), "\n")
+			if b.sends != 7 || len(lines) != 18 {
+				t.Fatalf("sends=%d output=%s", b.sends, &out)
+			}
+			records := make([]map[string]string, len(lines))
+			for i, line := range lines {
+				if err := json.Unmarshal([]byte(line), &records[i]); err != nil {
+					t.Fatal(err)
+				}
+			}
+			addresses := make(map[string]string)
+			for i, symbol := range []string{"XSGD", "JPYSC", "KRWSC"} {
+				record := records[2*i]
+				if record["stage"] != "deployDemoTokenSmartContract_submitted" || record["symbol"] != symbol ||
+					!common.IsHexAddress(record["token"]) || common.HexToAddress(record["token"]) == (common.Address{}) {
+					t.Fatalf("unexpected deployment: %v", record)
+				}
+				for _, address := range addresses {
+					if address == record["token"] {
+						t.Fatal("tokens share a contract address")
+					}
+				}
+				addresses[symbol] = record["token"]
+			}
+			for i, symbol := range []string{"XSGD", "KRWSC"} {
+				for j, stage := range []string{"sourceWallet_to_walletA", "walletA_to_walletB"} {
+					record := records[6+4*i+2*j]
+					if record["stage"] != stage+"_submitted" || record["symbol"] != symbol || record["token"] != addresses[symbol] {
+						t.Fatalf("unexpected transfer order or token: %v", record)
+					}
+				}
+			}
+			for i, symbol := range []string{"XSGD", "JPYSC", "KRWSC"} {
+				source, a, dest := "900", "50", "50"
+				if all {
+					source, a, dest = "0", "0", "1000"
+				}
+				if symbol == "JPYSC" {
+					source, a, dest = "1000", "0", "0"
+				}
+				record := records[14+i]
+				if record["stage"] != "token_complete" || record["symbol"] != symbol || record["token"] != addresses[symbol] ||
+					record["source_balance"] != source || record["wallet_a_balance"] != a || record["wallet_b_balance"] != dest {
+					t.Fatalf("unexpected final balances: %v", record)
+				}
+			}
+			if records[17]["stage"] != "complete" {
+				t.Fatalf("missing overall completion: %v", records[17])
+			}
+		})
+	}
+}
+
 type receiptBackend struct {
 	bind.DeployBackend
 	receipt *types.Receipt

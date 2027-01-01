@@ -35,6 +35,43 @@ contract (18 decimals); there is no subsequent mint function.
 
 ## Run
 
+### Three-token flow
+
+Add `--multi-token` to deploy three separate demo ERC-20 contracts named and
+symbolized **XSGD**, **JPYSC**, and **KRWSC**. Each contract mints `--supply`
+to the same source address derived from `SOURCE_PRIVATE_KEY` (`v.sourceKey`).
+Tokens are balances at that address, not values stored inside the private key.
+These are newly deployed demo tokens, not existing stablecoin contracts.
+
+All three deployments finish before any transfers. The command then sends
+XSGD source -> A -> B, followed by KRWSC source -> A -> B. JPYSC remains
+entirely at source. `--supply`, `--to-a`, and `--to-b` apply independently to
+each token; `--name` and `--symbol` are ignored in this mode.
+
+After setting the keys as described below, run from `tools/deploy-ictt`:
+
+```bash
+GOTOOLCHAIN=go1.25.10 go run ./cmd/l1-token-demo \
+  --multi-token \
+  --rpc 'https://YOUR_L1_RPC/ext/bc/YOUR_BLOCKCHAIN_ID/rpc' \
+  --chain-id '99999' \
+  --wallet-b '0xYOUR_WALLET_B_ADDRESS' \
+  --supply '1000000000000000000000' \
+  --to-a '100000000000000000000' \
+  --to-b '50000000000000000000' > l1-token-demo.jsonl
+```
+
+Final balances are source **900**, A **50**, B **50** for each of XSGD and
+KRWSC; JPYSC balances are source **1,000**, A **0**, B **0**. Source pays
+gas for three deployments and two transfers; A pays gas for two transfers.
+JSON transaction records identify the token address and symbol. Three
+`"stage":"token_complete"` records report final balances, followed by one
+overall `"stage":"complete"` record only after all balances are verified.
+The seven transactions are not atomic; re-running deploys three new contracts
+and does not resume earlier work.
+
+### Single-token flow (default)
+
 From `tools/deploy-ictt`, read dedicated test-wallet keys without echoing them
 or saving their values in shell history (Bash):
 
