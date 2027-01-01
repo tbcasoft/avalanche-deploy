@@ -1,9 +1,12 @@
 # Same-L1 ERC-20 demo (Go)
 
-Deploy a new fixed-supply ERC-20 **directly on your Fuji-connected EVM L1**,
-mint its initial supply to the source wallet, transfer source -> wallet A,
-then transfer wallet A -> wallet B. All three transactions use your L1 RPC.
-This does not use Fuji C-Chain, ICTT, Teleporter, a relayer, or a token bridge.
+- Deploy a new fixed-supply ERC-20 **directly on your Fuji-connected EVM L1**
+- Mint its initial supply to the source wallet.
+- Transfer source wallet -> wallet A.
+- Then transfer wallet A -> wallet B. 
+
+All three transactions use your L1 RPC. This does not use Fuji C-Chain, ICTT, Teleporter, a relayer, or a token bridge.
+
 It reuses the repository's compiled OpenZeppelin-based `./tools/deploy-ictt/contracts/FixedSupplyToken.sol`
 contract (18 decimals); there is no subsequent mint function.
 
@@ -24,6 +27,12 @@ contract (18 decimals); there is no subsequent mint function.
   contracts and both signing wallets to transact under any configured
   Subnet-EVM allowlists.
 
+## Prerequisites
+
+- Source wallet with enough test AVAX to pay for fees.
+- Wallet A with enough test AVAX to pay for fees.
+- Wallet B.  No fees required as it's only the receiver of the tokens.
+
 ## Run
 
 From `tools/deploy-ictt`, read dedicated test-wallet keys without echoing them
@@ -34,6 +43,7 @@ read -rsp 'Source private key: ' SOURCE_PRIVATE_KEY; echo
 export SOURCE_PRIVATE_KEY
 read -rsp 'Wallet A private key: ' WALLET_A_PRIVATE_KEY; echo
 export WALLET_A_PRIVATE_KEY
+exxport RPC="http://13.58.125.163:9650/ext/bc/2hcLrn5S2zRWU56ddAJhzYy5DFopEhKsK3p1JgSWG3pYiyjDYT/rpc"
 
 GOTOOLCHAIN=go1.25.10 go run ./cmd/l1-token-demo \
   --rpc 'https://YOUR_L1_RPC/ext/bc/YOUR_BLOCKCHAIN_ID/rpc' \
@@ -46,9 +56,24 @@ GOTOOLCHAIN=go1.25.10 go run ./cmd/l1-token-demo \
   --to-b '50000000000000000000' > l1-token-demo.jsonl
 
 unset SOURCE_PRIVATE_KEY WALLET_A_PRIVATE_KEY
+
+E.g. cmd:
+
+ubuntu@ip-10-8-3-214:/data/tbcasoft/avalanche-deploy/tools/deploy-ictt/cmd/l1-token-demo$ ./l1-token-demo --rpc $RPC \
+> --chain-id "64812" \
+> --wallet-b "0x458b093AdD4138AE796E95744844a6bEA04F3196" \
+> --name "XSGD" \
+> --supply 1000000000000000000000 \
+> --to-a 100000000000000000000 \
+> --to-b 50000000000000000000 > l1-token-demo.jsonl
 ```
 
-Replace the RPC, chain ID, and B address. Source and A addresses are derived
+Replace the RPC, chain ID, and B address.
+
+L1-token-demo executes against the L1 endpoint you pass with --rpc—it doesn’t select Fuji or mainnet itself. 
+It also rejects Avalanche’s Fuji and mainnet C-Chain IDs (43113 and 43114), so it isn’t intended to transact on either C-Chain.
+
+Source and A addresses are derived
 from their private keys. The example creates **1,000 DEMO**, sends **100 DEMO**
 to A, then **50 DEMO** from A to B. Final balances: source **900**, A **50**,
 B **50**. All amount flags use integer base units: `10^18` units = 1 DEMO.

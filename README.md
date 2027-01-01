@@ -9,9 +9,7 @@ Notes:
 - Steps beyond acquirer receiving the tokens will be Hivex backend business process (e.g. current settlement process)
 
 ## Repo Layout
-```text
-tools/deploy-ictt/  Runtime config and genesis files (L1 + Primary Network)
-```
+
 | | **Title Placeholder** | **Title Placeholder** |
 |---|---|---|
 | **Guide** | [Demo](tools/deploy-ictt/cmd/l1-token-demo/README.md) |
