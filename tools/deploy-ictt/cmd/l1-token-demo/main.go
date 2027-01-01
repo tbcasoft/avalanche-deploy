@@ -173,7 +173,8 @@ func execute(ctx context.Context, client backend, c config, v *inputs, out io.Wr
 			return fmt.Errorf("read native balance for %s: %w", wallet, err)
 		}
 		if balance.Sign() <= 0 {
-			return fmt.Errorf("wallet %s needs native L1 tokens for gas", wallet)
+			return fmt.Errorf("wallet %s needs native L1 tokens for gas. Fee for txn on your L1 is not paid using test AVAX; rather, it’s paid using the native token you declared for your L1.",
+				wallet)
 		}
 	}
 	cancel()
@@ -246,9 +247,12 @@ func execute(ctx context.Context, client backend, c config, v *inputs, out io.Wr
 			balance, ok := result[0].(*big.Int)
 			if !ok || balance.Cmp(expected[i]) != 0 {
 				return fmt.Errorf("#### unexpected token balance for wallet: %s, got: %v, expected: %s", wallet, result[0], expected[i])
-			} else {
-				fmt.Printf("**** Balance checked passed for wallet: %s, token balance: %f **** \n", wallet, balance)
 			}
+			/**
+			The value is in base units: for this token, divide by 10^18 to get whole-token units. This is the ERC-20 balance, not the native gas balance.
+			*/
+			fmt.Printf("**** Balance check passed for wallet: %s, token balance: %s ****\n",
+				wallet, new(big.Rat).SetFrac(balance, new(big.Int).Exp(big.NewInt(10), big.NewInt(18), nil)).FloatString(18))
 		}
 		return nil
 	}
