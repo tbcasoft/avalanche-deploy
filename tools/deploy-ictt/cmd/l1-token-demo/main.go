@@ -28,6 +28,7 @@ import (
 type config struct {
 	rpc, chainID, walletB, name, symbol, supply, toA, toB string
 	timeout                                               time.Duration
+	multiToken                                            bool
 }
 
 type backend interface {
@@ -50,6 +51,7 @@ func main() {
 	flag.StringVar(&c.walletB, "wallet-b", "", "Destination wallet B address; no private key needed")
 	flag.StringVar(&c.name, "name", "Demo Token", "ERC-20 name")
 	flag.StringVar(&c.symbol, "symbol", "DEMO", "ERC-20 symbol")
+	flag.BoolVar(&c.multiToken, "multi-token", false, "Deploy XSGD, JPYSC and KRWSC; transfer XSGD then KRWSC from source to A to B (ignores name and symbol)")
 	flag.StringVar(&c.supply, "supply", "1000000000000000000000", "Initial supply in base units (18 decimals)")
 	flag.StringVar(&c.toA, "to-a", "100000000000000000000", "Base units to send from source to A")
 	flag.StringVar(&c.toB, "to-b", "50000000000000000000", "Base units to send from A to B")
@@ -86,7 +88,7 @@ func keyFromEnv(name string) (*ecdsa.PrivateKey, error) {
 //	amounts must satisfy supply >= to-a >= to-b > 0
 //	existence of evn variables SOURCE_PRIVATE_KEY, and WALLET_A_PRIVATE_KEY.  Since wallet B only receives, we don't need to know it's private key.
 func validate(c config) (*inputs, error) {
-	if strings.TrimSpace(c.rpc) == "" || strings.TrimSpace(c.name) == "" || strings.TrimSpace(c.symbol) == "" || c.timeout <= 0 {
+	if strings.TrimSpace(c.rpc) == "" || (!c.multiToken && (strings.TrimSpace(c.name) == "" || strings.TrimSpace(c.symbol) == "")) || c.timeout <= 0 {
 		return nil, errors.New("rpc, token name, symbol and positive timeout are required")
 	}
 	v := new(inputs)
@@ -152,7 +154,7 @@ func run(ctx context.Context, c config, out io.Writer) error {
 
 // execute performs:
 //
-//	Deploy demo token smart contract to your L1.
+//	Deploy demo token contracts to your L1 (all supplies go to source).
 //	Transfer from source wallet --> walletA via invoking smart contract transfer() behavior.
 //	Check source wallet and walletA balance after transfer.
 //	Transfer from walletA --> walletB via invoking smart contract transfer() behavior.
@@ -188,11 +190,23 @@ func execute(ctx context.Context, client backend, c config, v *inputs, out io.Wr
 	}
 	encoder := json.NewEncoder(out)
 
-	var tokenSmartContractHandle *bind.BoundContract
-	var tokenAddress common.Address
+	type token struct {
+		name, symbol string
+		address      common.Address
+		contract     *bind.BoundContract
+		transfer     bool
+	}
+	tokens := []token{{name: c.name, symbol: c.symbol, transfer: true}}
+	if c.multiToken {
+		tokens = []token{
+			{name: "XSGD", symbol: "XSGD", transfer: true},
+			{name: "JPYSC", symbol: "JPYSC"},
+			{name: "KRWSC", symbol: "KRWSC", transfer: true},
+		}
+	}
 
 	//Declaring in-line function template.  Actual "send()" implementation will be passed in when template is invoked later on.
-	stage := func(label string, key *ecdsa.PrivateKey, send func(*bind.TransactOpts) (*types.Transaction, error)) error {
+	stage := func(t *token, label string, key *ecdsa.PrivateKey, send func(*bind.TransactOpts) (*types.Transaction, error)) error {
 		stageCtx, cancel := context.WithTimeout(ctx, c.timeout)
 		defer cancel()
 		auth, err := bind.NewKeyedTransactorWithChainID(key, v.chainID) //binding wallet key with our L1 chain.
@@ -205,40 +219,26 @@ func execute(ctx context.Context, client backend, c config, v *inputs, out io.Wr
 			return fmt.Errorf("%s: submit: %w", label, err)
 		}
 		if err := encoder.Encode(map[string]string{
-			"stage": label + "_submitted", "token": tokenAddress.Hex(), "transaction": tx.Hash().Hex(),
+			"stage": label + "_submitted", "token": t.address.Hex(), "symbol": t.symbol, "transaction": tx.Hash().Hex(),
 		}); err != nil {
 			return fmt.Errorf("%s: record submitted transaction %s: %w", label, tx.Hash(), err)
 		}
 		if err := wait(stageCtx, client, tx); err != nil {
 			return fmt.Errorf("%s: %w", label, err)
 		}
-		if err := encoder.Encode(map[string]string{"stage": label + "_confirmed", "transaction": tx.Hash().Hex()}); err != nil {
+		if err := encoder.Encode(map[string]string{"stage": label + "_confirmed", "token": t.address.Hex(), "symbol": t.symbol, "transaction": tx.Hash().Hex()}); err != nil {
 			return fmt.Errorf("%s: record confirmation: %w", label, err)
 		}
 		return nil
 	}
 
-	fmt.Println("**** About to invoke bind.DeployContract() to deploy the demo token smart contract to our L1 chain. ****")
-	if err := stage("deployDemoTokenSmartContract", v.sourceKey, func(auth *bind.TransactOpts) (*types.Transaction, error) {
-		var tx *types.Transaction
-		var err error
-		tokenAddress, tx, tokenSmartContractHandle, err = bind.DeployContract(auth, parsed, bytecode, client, c.name, c.symbol, v.source, v.supply)
-		if err == nil {
-			fmt.Printf("**** Deployed the demo token smart contract to our L1 chain, we will now invoke its balanceOf().   Deployed Txn id: %s, deployed smart contract address: %s\n****",
-				tx.Hash(), tokenAddress.Hex())
-		}
-		return tx, err
-	}); err != nil {
-		return err
-	}
-
 	//Invoking the deployed demo token smart contract's balanceOf() to validate a wallet balance after each stage.  Declaring in-line function template.
-	check := func(expected ...*big.Int) error {
+	check := func(t *token, expected ...*big.Int) error {
 		checkCtx, cancel := context.WithTimeout(ctx, c.timeout)
 		defer cancel()
 		for i, wallet := range []common.Address{v.source, v.walletA, v.walletB} {
 			var result []interface{}
-			if err := tokenSmartContractHandle.Call(&bind.CallOpts{Context: checkCtx}, &result, "balanceOf", wallet); err != nil {
+			if err := t.contract.Call(&bind.CallOpts{Context: checkCtx}, &result, "balanceOf", wallet); err != nil {
 				return fmt.Errorf("#### error reading token balance for wallet %s: %w", wallet, err)
 			}
 			if len(result) != 1 {
@@ -251,45 +251,81 @@ func execute(ctx context.Context, client backend, c config, v *inputs, out io.Wr
 			/**
 			The value is in base units: for this token, divide by 10^18 to get whole-token units. This is the ERC-20 balance, not the native gas balance.
 			*/
-			fmt.Printf("**** Balance check passed for wallet: %s, token balance: %s ****\n",
-				wallet, new(big.Rat).SetFrac(balance, new(big.Int).Exp(big.NewInt(10), big.NewInt(18), nil)).FloatString(18))
+			fmt.Fprintf(os.Stderr, "**** %s balance check passed for wallet: %s, token balance: %s ****\n",
+				t.symbol, wallet, new(big.Rat).SetFrac(balance, new(big.Int).Exp(big.NewInt(10), big.NewInt(18), nil)).FloatString(18))
 		}
 		return nil
 	}
-	if err := check(v.supply, new(big.Int), new(big.Int)); err != nil {
-		return err
-	} //checking the deployed smart contract balance
-
-	fmt.Println("**** About to invoke demo smart contract transfer method (source wallet --> wallet A).")
-	if err := stage("sourceWallet_to_walletA", v.sourceKey, func(auth *bind.TransactOpts) (*types.Transaction, error) {
-		return tokenSmartContractHandle.Transact(auth, "transfer", v.walletA, v.toA)
-	}); err != nil {
-		return err
+	for i := range tokens {
+		t := &tokens[i]
+		if err := stage(t, "deployDemoTokenSmartContract", v.sourceKey, func(auth *bind.TransactOpts) (*types.Transaction, error) {
+			var tx *types.Transaction
+			var err error
+			t.address, tx, t.contract, err = bind.DeployContract(auth, parsed, bytecode, client, t.name, t.symbol, v.source, v.supply)
+			return tx, err
+		}); err != nil {
+			return fmt.Errorf("%s: %w", t.symbol, err)
+		}
+		if err := check(t, v.supply, new(big.Int), new(big.Int)); err != nil {
+			return fmt.Errorf("%s: %w", t.symbol, err)
+		}
 	}
 
-	sourceBalance := new(big.Int).Sub(v.supply, v.toA)
-	if err := check(sourceBalance, v.toA, new(big.Int)); err != nil {
-		return err
+	for i := range tokens {
+		t := &tokens[i]
+		if !t.transfer {
+			continue
+		}
+		if err := stage(t, "sourceWallet_to_walletA", v.sourceKey, func(auth *bind.TransactOpts) (*types.Transaction, error) {
+			return t.contract.Transact(auth, "transfer", v.walletA, v.toA)
+		}); err != nil {
+			return fmt.Errorf("%s: %w", t.symbol, err)
+		}
+
+		sourceBalance := new(big.Int).Sub(v.supply, v.toA)
+		if err := check(t, sourceBalance, v.toA, new(big.Int)); err != nil {
+			return fmt.Errorf("%s: %w", t.symbol, err)
+		}
+
+		if err := stage(t, "walletA_to_walletB", v.walletAKey, func(auth *bind.TransactOpts) (*types.Transaction, error) {
+			return t.contract.Transact(auth, "transfer", v.walletB, v.toB)
+		}); err != nil {
+			return fmt.Errorf("%s: %w", t.symbol, err)
+		}
+
+		aBalance := new(big.Int).Sub(v.toA, v.toB)
+		if err := check(t, sourceBalance, aBalance, v.toB); err != nil {
+			return fmt.Errorf("%s: %w", t.symbol, err)
+		}
 	}
 
-	fmt.Println("**** About to invoke demo smart contract transfer method (wallet A --> wallet B).")
-	if err := stage("walletA_to_walletB", v.walletAKey, func(auth *bind.TransactOpts) (*types.Transaction, error) {
-		return tokenSmartContractHandle.Transact(auth, "transfer", v.walletB, v.toB)
-	}); err != nil {
-		return err
+	for i := range tokens {
+		t := &tokens[i]
+		sourceBalance, aBalance, bBalance := new(big.Int).Set(v.supply), new(big.Int), new(big.Int)
+		if t.transfer {
+			sourceBalance.Sub(v.supply, v.toA)
+			aBalance.Sub(v.toA, v.toB)
+			bBalance.Set(v.toB)
+		}
+		if err := check(t, sourceBalance, aBalance, bBalance); err != nil {
+			return fmt.Errorf("%s: %w", t.symbol, err)
+		}
+		label := "complete"
+		if c.multiToken {
+			label = "token_complete"
+		}
+		if err := encoder.Encode(map[string]string{
+			"stage": label, "token": t.address.Hex(), "symbol": t.symbol, "chain_id": actual.String(),
+			"source": v.source.Hex(), "wallet_a": v.walletA.Hex(), "wallet_b": v.walletB.Hex(),
+			"source_balance": sourceBalance.String(), "wallet_a_balance": aBalance.String(), "wallet_b_balance": bBalance.String(),
+		}); err != nil {
+			return fmt.Errorf("record completion: %w", err)
+		}
 	}
-
-	aBalance := new(big.Int).Sub(v.toA, v.toB)
-	if err := check(sourceBalance, aBalance, v.toB); err != nil {
-		return err
-	}
-
-	if err := encoder.Encode(map[string]string{
-		"stage": "complete", "token": tokenAddress.Hex(), "chain_id": actual.String(),
-		"source": v.source.Hex(), "wallet_a": v.walletA.Hex(), "wallet_b": v.walletB.Hex(),
-		"source_balance": sourceBalance.String(), "wallet_a_balance": aBalance.String(), "wallet_b_balance": v.toB.String(),
-	}); err != nil {
-		return fmt.Errorf("record completion: %w", err)
+	if c.multiToken {
+		if err := encoder.Encode(map[string]string{"stage": "complete", "chain_id": actual.String()}); err != nil {
+			return fmt.Errorf("record completion: %w", err)
+		}
 	}
 	return nil
 }
