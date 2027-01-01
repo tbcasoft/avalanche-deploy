@@ -266,6 +266,7 @@ func execute(ctx context.Context, client backend, c config, v *inputs, out io.Wr
 		}); err != nil {
 			return fmt.Errorf("%s: %w", t.symbol, err)
 		}
+		fmt.Println("**** Minted Balance Check ***")
 		if err := check(t, v.supply, new(big.Int), new(big.Int)); err != nil {
 			return fmt.Errorf("%s: %w", t.symbol, err)
 		}
@@ -283,6 +284,7 @@ func execute(ctx context.Context, client backend, c config, v *inputs, out io.Wr
 		}
 
 		sourceBalance := new(big.Int).Sub(v.supply, v.toA)
+		fmt.Println("**** SourceWallet --> WalletA Transferred.  Balance Check ***")
 		if err := check(t, sourceBalance, v.toA, new(big.Int)); err != nil {
 			return fmt.Errorf("%s: %w", t.symbol, err)
 		}
@@ -294,6 +296,7 @@ func execute(ctx context.Context, client backend, c config, v *inputs, out io.Wr
 		}
 
 		aBalance := new(big.Int).Sub(v.toA, v.toB)
+		fmt.Println("**** WalletA --> WalletB Transferred.  Balance Check ***")
 		if err := check(t, sourceBalance, aBalance, v.toB); err != nil {
 			return fmt.Errorf("%s: %w", t.symbol, err)
 		}
@@ -307,6 +310,7 @@ func execute(ctx context.Context, client backend, c config, v *inputs, out io.Wr
 			aBalance.Sub(v.toA, v.toB)
 			bBalance.Set(v.toB)
 		}
+		fmt.Println("**** Flow Completed, final balance Check ***")
 		if err := check(t, sourceBalance, aBalance, bBalance); err != nil {
 			return fmt.Errorf("%s: %w", t.symbol, err)
 		}
